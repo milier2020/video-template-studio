@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>视频合成工具</title>
+  <meta name="description" content="选模板、导入图片、替换音频，合成导出视频。" />
+  <link rel="stylesheet" href="src/styles/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="3" />
+        <path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" stroke="none" />
+      </svg>
+      <div>
+        <h1>视频合成工具 <span class="version-badge">1.0.01</span></h1>
+        <p>选模板 · 导入图片 · 替换音频 · 导出成片</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="template-strip enter" style="--i:0" aria-label="选择模板">
+    <h2>选择模板</h2>
+    <div id="templateList" class="template-list"></div>
+  </section>
+
+  <main class="layout">
+    <section class="stage enter" style="--i:1" aria-label="预览与导出">
+      <div class="replace-progress" aria-live="polite">
+        <div class="replace-progress-head"><strong>图片替换进度</strong><span id="replaceProgressText">已替换 0 / 19</span></div>
+        <div class="replace-progress-track"><div id="replaceProgressBar"></div></div>
+      </div>
+      <div class="stage-card">
+        <canvas id="preview" width="1280" height="720"></canvas>
+        <div class="transport">
+          <button id="playBtn" class="btn btn-primary" type="button">▶ 预览播放</button>
+          <input id="seek" type="range" min="0" max="33.7" step="0.01" value="0" aria-label="播放进度" />
+          <span id="timeLabel" class="time-label">0.0 / 33.7s</span>
+        </div>
+        <audio id="audioEl" preload="auto"></audio>
+        <div class="export-row">
+          <label class="field field-inline">
+            <span>导出分辨率</span>
+            <select id="exportSize">
+              <option value="1280x720" selected>1280 × 720</option>
+              <option value="1920x1080">1920 × 1080</option>
+            </select>
+          </label>
+          <button id="exportBtn" class="btn btn-primary" type="button">合成并导出视频</button>
+          <button id="exportCancel" class="btn btn-ghost" type="button" hidden>取消</button>
+        </div>
+        <div id="exportProgress" class="progress" hidden>
+          <div id="exportBar" class="progress-bar"></div>
+          <span id="exportLabel">准备中…</span>
+        </div>
+        <div id="exportResult" class="export-result" hidden>
+          <video id="resultVideo" controls playsinline></video>
+          <a id="resultDownload" class="btn btn-primary" download>下载成片</a>
+        </div>
+        <p class="stage-note">导出在浏览器本地实时合成（约等于视频时长），图片和音频不会上传到任何服务器。未导入的槽位会用占位画面代替，可先预览效果再逐张替换。</p>
+      </div>
+    </section>
+    <section class="controls" aria-label="合成设置">
+      <div class="panel enter" style="--i:0">
+        <h2><span class="step">1</span>音频与文字</h2>
+        <div class="audio-row">
+          <div class="audio-meta">
+            <strong id="audioName">无默认音乐</strong>
+            <span id="audioInfo">可上传自己的音频，预览与导出将带上它</span>
+          </div>
+          <label class="btn btn-ghost" for="audioInput">上传音频</label>
+          <input id="audioInput" type="file" accept="audio/*" hidden />
+          <button id="audioReset" class="btn btn-ghost" type="button" hidden>清除音频</button>
+        </div>
+        <label class="field">
+          <span>音频比视频短时</span>
+          <select id="audioMode">
+            <option value="pad">播完静音补齐</option>
+            <option value="loop">循环播放补齐</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>音量 <output id="volumeLabel">150%</output></span>
+          <input id="volume" type="range" min="0" max="200" step="5" value="150" />
+        </label>
+        <div id="textFields"></div>
+        <div class="panel-head">
+          <h3 class="segment-title">转场时长与开关</h3>
+          <button id="segmentReset" class="btn btn-ghost" type="button" title="恢复默认时长并启用全部场景">恢复默认</button>
+        </div>
+        <p class="panel-note" id="segmentTotal">总时长 33.7 秒</p>
+        <div id="segmentFields" class="segment-grid"></div>
+      </div>
+      <div class="panel enter" style="--i:2">
+        <div class="panel-head">
+          <h2><span class="step">2</span>导入图片</h2>
+          <label class="btn btn-ghost" for="bulkInput">批量导入（按顺序填入）</label>
+          <input id="bulkInput" type="file" accept="image/*" multiple hidden />
+        </div>
+        <p class="panel-note" id="slotSummary"></p>
+        <div id="slotList"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 动画库 GSAP（本地 vendor，离线可用）：模板里用 window.gsap，见 vendor/README.md -->
+  <script src="vendor/gsap/gsap.min.js"></script>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>

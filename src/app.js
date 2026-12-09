@@ -1,0 +1,582 @@
+// 视频合成工具 UI：选模板 → 导入图片 → 音频/文字 → 预览 → 导出。
+import { templates, getTemplate } from "../templates/registry.js";
+import { exportVideo, extensionFor } from "./exporter.js";
+import { scheduleFrame } from "./frame-scheduler.js";
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("preview");
+const ctx = canvas.getContext("2d");
+const audioEl = $("audioEl");
+// 预览音量：经 WebAudio 增益（可超过 100%），压缩器防爆音
+let previewGain = null;
+function ensurePreviewGain() {
+  if (previewGain) return previewGain;
+  const ac = new (window.AudioContext || window.webkitAudioContext)();
+  const src = ac.createMediaElementSource(audioEl);
+  const gain = ac.createGain();
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -3; comp.ratio.value = 12;
+  src.connect(gain).connect(comp).connect(ac.destination);
+  previewGain = { ac, gain };
+  return previewGain;
+}
+function applyVolume() {
+  const v = Number($("volume").value);
+  $("volumeLabel").textContent = `${v}%`;
+  if (previewGain) previewGain.gain.gain.value = v / 100;
+}
+$("volume").addEventListener("input", () => { ensurePreviewGain(); applyVolume(); });
+
+const app = {
+  template: templates[0],
+  // slotId -> { img, url, name, w, h }
+  images: {},
+  texts: {},
+  audio: { blob: null, url: null, name: "", isDefault: true, duration: null },
+  playing: false,
+  playT0: 0, // performance.now() - 当前播放位置
+  position: 0,
+  cancelTick: null, // 取消下一帧调度（见 frame-scheduler.js）
+  scrubbing: false, // 用户正拖动进度条时，播放循环不回写滑块位置
+  segmentDurations: [],
+  segmentDisabled: [], // 禁用 = 该场景整段删除，时长不计入总时长
+  exporting: false,
+  exportAbort: null,
+};
+
+function totalDuration() {
+  return app.template.durationFor
+    ? app.template.durationFor({ segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled })
+    : app.template.duration;
+}
+
+function renderState() {
+  const images = {};
+  for (const [id, entry] of Object.entries(app.images)) images[id] = entry.img;
+  return { images, texts: app.texts, segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled };
+}
+
+function drawAt(t) {
+  app.position = Math.min(Math.max(t, 0), totalDuration());
+  app.template.render(ctx, app.position, renderState(), canvas.width, canvas.height);
+  // 拖动进度条期间不回写滑块，否则每帧把滑块拽回播放位置，看起来像卡住拖不动
+  if (!app.scrubbing) $("seek").value = String(app.position);
+  $("timeLabel").textContent =
+    `${app.position.toFixed(1)} / ${totalDuration().toFixed(1)}s`;
+}
+
+// ---------- 模板选择 ----------
+function renderTemplateList() {
+  const list = $("templateList");
+  list.innerHTML = "";
+  for (const tpl of templates) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "template-card" + (tpl.id === app.template.id ? " selected" : "");
+    btn.innerHTML = `
+      <img src="${tpl.cover}" alt="" />
+      <span class="template-meta">
+        <strong>${tpl.name}</strong>
+        <p>${tpl.description}</p>
+        <span>${tpl.slots.length} 张图片 · ${(tpl.id === app.template.id ? totalDuration() : tpl.duration).toFixed(1)} 秒 · ${tpl.width}×${tpl.height}</span>
+      </span>`;
+    btn.addEventListener("click", () => selectTemplate(tpl.id));
+    list.appendChild(btn);
+  }
+}
+
+async function loadDefaultImages(template) {
+  // 默认图：打开即可预览接近原片的效果，逐张导入即可替换
+  await Promise.all(
+    template.slots.map(async (slot) => {
+      if (!slot.defaultImage || app.images[slot.id]) return;
+      try {
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = slot.defaultImage;
+        });
+        if (app.template !== template || app.images[slot.id]) return;
+        app.images[slot.id] = {
+          img, url: slot.defaultImage, name: "默认图",
+          w: img.naturalWidth, h: img.naturalHeight, isDefault: true,
+        };
+      } catch {
+        /* 默认图加载失败时保留占位画面 */
+      }
+    })
+  );
+  if (app.template === template) renderSlots();
+}
+
+async function selectTemplate(id) {
+  stopPlayback();
+  app.template = getTemplate(id);
+  app.images = {};
+  app.texts = Object.fromEntries(app.template.texts.map((t) => [t.id, t.default]));
+  app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
+  app.segmentDisabled = (app.template.segments || []).map(() => false);
+  $("seek").max = String(totalDuration());
+  renderSegmentFields();
+  renderTemplateList();
+  renderSlots();
+  renderTextFields();
+  await loadDefaultImages(app.template);
+  await setDefaultAudio();
+  drawAt(0);
+}
+
+// ---------- 图片槽位 ----------
+function slotStatus(slot) {
+  const entry = app.images[slot.id];
+  if (!entry) return { cls: "", text: "未导入，预览使用占位画面" };
+  if (entry.isDefault) return { cls: "", text: `默认图 ${entry.w}×${entry.h} · 点击可替换` };
+  const ratio = entry.w / entry.h;
+  const target = slot.recommended.w / slot.recommended.h;
+  const notes = [];
+  if (entry.w < slot.minimum.w || entry.h < slot.minimum.h)
+    notes.push(`小于最低 ${slot.minimum.w}×${slot.minimum.h}，导出会发糊`);
+  if (Math.abs(ratio - target) / target > 0.06)
+    notes.push("不是 16:9，会居中裁切");
+  return notes.length
+    ? { cls: "warn", text: `已导入 ${entry.w}×${entry.h} · ${notes.join("；")}` }
+    : { cls: "ok", text: `已导入 ${entry.w}×${entry.h} ✓` };
+}
+
+function renderSlots() {
+  const wrap = $("slotList");
+  wrap.innerHTML = "";
+  const groups = [...new Set(app.template.slots.map((s) => s.group))];
+  for (const group of groups) {
+    const title = document.createElement("h3");
+    title.className = "slot-group-title";
+    title.textContent = group;
+    wrap.appendChild(title);
+    const grid = document.createElement("div");
+    grid.className = "slot-grid";
+    for (const slot of app.template.slots.filter((s) => s.group === group)) {
+      grid.appendChild(slotCard(slot));
+    }
+    wrap.appendChild(grid);
+  }
+  updateSlotSummary();
+}
+
+function updateSlotSummary() {
+  const total = app.template.slots.length;
+  const filled = Object.values(app.images).filter((e) => !e.isDefault).length;
+  const pct = total ? Math.round((filled / total) * 100) : 0;
+  $("replaceProgressText").textContent = `已替换 ${filled} / ${total} · ${pct}%`;
+  $("replaceProgressBar").style.width = `${pct}%`;
+  $("slotSummary").textContent =
+    `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸均为 1920×1080（16:9），最低 1280×720；点缩略图或拖放图片到卡片上替换。`;
+}
+
+function slotCard(slot) {
+  const entry = app.images[slot.id];
+  const status = slotStatus(slot);
+  const card = document.createElement("div");
+  card.className = "slot-card";
+  card.innerHTML = `
+    <div class="slot-thumb" title="点击导入图片">
+      ${entry ? `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />` : `<span class="thumb-empty">点击导入</span>`}
+    </div>
+    <div class="slot-label">${slot.label}</div>
+    <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>
+    <div class="slot-hint">${slot.hint}</div>
+    <div class="slot-status ${status.cls}">${status.text}</div>
+    <div class="slot-actions">
+      <button type="button" class="btn btn-ghost" data-act="pick">${entry ? "替换" : "导入"}</button>
+      ${entry ? `<button type="button" class="btn btn-ghost" data-act="remove">移除</button>` : ""}
+    </div>`;
+
+  const pick = () => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.addEventListener("change", () => {
+      if (input.files[0]) importImage(slot, input.files[0]);
+    });
+    input.click();
+  };
+  card.querySelector(".slot-thumb").addEventListener("click", pick);
+  card.querySelector('[data-act="pick"]').addEventListener("click", pick);
+  card.querySelector('[data-act="remove"]')?.addEventListener("click", () => {
+    URL.revokeObjectURL(app.images[slot.id].url);
+    delete app.images[slot.id];
+    renderSlots();
+    drawAt(app.position);
+  });
+  card.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    card.classList.add("dragover");
+  });
+  card.addEventListener("dragleave", () => card.classList.remove("dragover"));
+  card.addEventListener("drop", (e) => {
+    e.preventDefault();
+    card.classList.remove("dragover");
+    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+    if (file) importImage(slot, file);
+  });
+  return card;
+}
+
+async function importImage(slot, file) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = reject;
+    img.src = url;
+  });
+  if (app.images[slot.id]) URL.revokeObjectURL(app.images[slot.id].url);
+  app.images[slot.id] = {
+    img,
+    url,
+    name: file.name,
+    w: img.naturalWidth,
+    h: img.naturalHeight,
+  };
+  renderSlots();
+  drawAt(app.position);
+}
+
+$("bulkInput").addEventListener("change", async (e) => {
+  const files = [...e.target.files].filter((f) => f.type.startsWith("image/"));
+  e.target.value = "";
+  if (!files.length) return;
+  // 先填空槽位；都满了则从第一个槽位起按顺序替换
+  let targets = app.template.slots.filter((s) => !app.images[s.id]);
+  if (!targets.length) targets = app.template.slots;
+  for (let i = 0; i < Math.min(files.length, targets.length); i++) {
+    await importImage(targets[i], files[i]);
+  }
+});
+
+// ---------- 音频 ----------
+async function setDefaultAudio() {
+  const def = app.template.defaultAudio;
+  if (!def?.src) {
+    // 无默认音乐：静音预览/导出，用户可上传自己的音频
+    if (app.audio.url && !app.audio.isDefault) URL.revokeObjectURL(app.audio.url);
+    app.audio = { blob: null, url: null, name: "", isDefault: true, duration: null };
+    audioEl.pause();
+    audioEl.removeAttribute("src");
+    audioEl.load();
+    $("audioName").textContent = "无默认音乐";
+    $("audioInfo").textContent = "可上传自己的音频，预览与导出将带上它";
+    $("audioReset").hidden = true;
+    return;
+  }
+  const blob = await (await fetch(def.src)).blob();
+  setAudio(blob, def.name, true);
+}
+
+function setAudio(blob, name, isDefault) {
+  if (app.audio.url && !app.audio.isDefault) URL.revokeObjectURL(app.audio.url);
+  const url = URL.createObjectURL(blob);
+  app.audio = { blob, url, name, isDefault, duration: null };
+  audioEl.src = url;
+  audioEl.loop = false;
+  $("audioName").textContent = name;
+  $("audioInfo").textContent = isDefault ? "模板自带，可上传自己的音频替换" : "已替换为你的音频";
+  $("audioReset").hidden = isDefault;
+  audioEl.addEventListener(
+    "loadedmetadata",
+    () => {
+      app.audio.duration = audioEl.duration;
+      const d = audioEl.duration.toFixed(1);
+      const v = totalDuration().toFixed(1);
+      $("audioInfo").textContent =
+        audioEl.duration < totalDuration()
+          ? `时长 ${d}s，短于视频 ${v}s，按下方方式补齐`
+          : `时长 ${d}s，导出时截取前 ${v}s`;
+    },
+    { once: true }
+  );
+}
+
+$("audioInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (file) setAudio(file, file.name, false);
+});
+$("audioReset").addEventListener("click", () => setDefaultAudio());
+
+function syncAudioTo(t) {
+  if (!app.audio.duration) return;
+  const mode = $("audioMode").value;
+  if (t < app.audio.duration) {
+    audioEl.currentTime = t;
+  } else if (mode === "loop") {
+    audioEl.currentTime = t % app.audio.duration;
+  } else {
+    audioEl.pause();
+    return;
+  }
+  if (app.playing) { const g = ensurePreviewGain(); g.ac.resume(); applyVolume(); audioEl.play().catch(() => {}); }
+}
+
+// ---------- 可编辑文字 ----------
+function renderTextFields() {
+  const wrap = $("textFields");
+  wrap.innerHTML = "";
+  for (const field of app.template.texts) {
+    const label = document.createElement("label");
+    label.className = "field";
+    label.innerHTML = `<span>${field.label}</span>`;
+    if (field.hideable) {
+      const toggle = document.createElement("label");
+      toggle.className = "hide-toggle";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = !!app.texts[field.id + "Hidden"];
+      cb.addEventListener("change", () => {
+        app.texts[field.id + "Hidden"] = cb.checked;
+        drawAt(app.position);
+      });
+      toggle.append(cb, document.createTextNode("隐藏"));
+      label.querySelector("span").appendChild(toggle);
+    }
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = field.maxLength;
+    input.value = app.texts[field.id] ?? field.default;
+    input.addEventListener("input", () => {
+      app.texts[field.id] = input.value;
+      drawAt(app.position);
+    });
+    label.appendChild(input);
+    wrap.appendChild(label);
+  }
+}
+
+// ---------- 转场时长与开关（每段可自定义时长；禁用即删除该场景） ----------
+function renderSegmentFields() {
+  const wrap = $("segmentFields");
+  if (!wrap) return;
+  wrap.innerHTML = "";
+  (app.template.segments || []).forEach((seg, i) => {
+    const field = document.createElement("div");
+    field.className = "field segment-field";
+    field.dataset.index = String(i);
+    const head = document.createElement("div");
+    head.className = "segment-field-head";
+    const name = document.createElement("span");
+    name.className = "segment-name";
+    name.textContent = `${seg.label}（秒）`;
+    const toggle = document.createElement("label");
+    toggle.className = "segment-toggle";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !app.segmentDisabled[i];
+    cb.setAttribute("aria-label", `${seg.label}场景启用`);
+    const toggleText = document.createElement("span");
+    toggleText.className = "segment-toggle-text";
+    toggle.append(cb, toggleText);
+    head.append(name, toggle);
+    const input = document.createElement("input");
+    input.type = "number";
+    input.min = "0.3";
+    input.max = "30";
+    input.step = "0.1";
+    input.value = String(app.segmentDurations[i] ?? seg.defaultDuration);
+    input.setAttribute("aria-label", `${seg.label}时长（秒）`);
+    input.addEventListener("change", () => {
+      const v = Math.min(30, Math.max(0.3, Number(input.value) || seg.defaultDuration));
+      input.value = String(v);
+      app.segmentDurations[i] = v;
+      onDurationsChanged();
+    });
+    cb.addEventListener("change", () => {
+      // 至少保留一段场景，避免总时长为 0 无法预览/导出
+      const active = app.segmentDisabled.filter((d) => !d).length;
+      if (!cb.checked && active <= 1) { cb.checked = true; return; }
+      app.segmentDisabled[i] = !cb.checked;
+      refreshSegmentStates();
+      onDurationsChanged(); // 总时长/进度条/音频截断点随删除或恢复更新
+    });
+    field.append(head, input);
+    wrap.appendChild(field);
+  });
+  refreshSegmentStates();
+  updateSegmentTotal();
+}
+
+// 同步每段开关的启用/已禁用外观；只剩一段启用时锁住它的开关
+function refreshSegmentStates() {
+  const wrap = $("segmentFields");
+  if (!wrap) return;
+  const active = app.segmentDisabled.filter((d) => !d).length;
+  for (const field of wrap.children) {
+    const i = Number(field.dataset.index);
+    const disabled = !!app.segmentDisabled[i];
+    field.classList.toggle("is-disabled", disabled);
+    const cb = field.querySelector('.segment-toggle input[type="checkbox"]');
+    cb.checked = !disabled;
+    cb.disabled = !disabled && active <= 1;
+    cb.title = cb.disabled ? "至少保留一段场景" : "";
+    field.querySelector(".segment-toggle-text").textContent = disabled ? "已禁用" : "启用";
+  }
+}
+
+function updateSegmentTotal() {
+  const el = $("segmentTotal");
+  if (!el) return;
+  const n = app.segmentDisabled.filter(Boolean).length;
+  el.textContent = `总时长 ${totalDuration().toFixed(1)} 秒` +
+    (n ? ` · 已禁用 ${n} 段（场景已删除，不计入时长）` : "");
+}
+
+function onDurationsChanged() {
+  $("seek").max = String(totalDuration());
+  updateSegmentTotal();
+  renderTemplateList();
+  if (app.audio.duration) {
+    const d = app.audio.duration.toFixed(1);
+    const v = totalDuration().toFixed(1);
+    $("audioInfo").textContent =
+      app.audio.duration < totalDuration()
+        ? `时长 ${d}s，短于视频 ${v}s，按下方方式补齐`
+        : `时长 ${d}s，导出时截取前 ${v}s`;
+  }
+  // 播放中改时长/禁用场景：位置钳到新总时长并重定基时钟、同步音频，
+  // 否则循环仍按旧起点计时，总时长变短时进度会直接跳到末尾停住
+  app.position = Math.min(app.position, totalDuration());
+  if (app.playing) {
+    app.playT0 = performance.now() - app.position * 1000;
+    syncAudioTo(app.position);
+  }
+  drawAt(app.position);
+}
+
+$("segmentReset")?.addEventListener("click", () => {
+  app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
+  app.segmentDisabled = (app.template.segments || []).map(() => false);
+  renderSegmentFields();
+  onDurationsChanged();
+});
+
+// ---------- 预览播放 ----------
+function stopPlayback() {
+  app.playing = false;
+  app.cancelTick?.();
+  app.cancelTick = null;
+  audioEl.pause();
+  $("playBtn").textContent = "▶ 预览播放";
+}
+
+function playFrom(t) {
+  app.cancelTick?.(); // 防重复启动出两条循环
+  app.playing = true;
+  app.playT0 = performance.now() - t * 1000;
+  $("playBtn").textContent = "⏸ 暂停";
+  syncAudioTo(t);
+  const tick = () => {
+    if (!app.playing) return;
+    try {
+      const now = (performance.now() - app.playT0) / 1000;
+      // 音频长于视频时末尾 0.5s 淡出（截断点），与导出一致
+      if (previewGain) {
+        const remain = totalDuration() - now;
+        const base = Number($("volume").value) / 100;
+        previewGain.gain.gain.value = remain < 0.5 ? base * Math.max(0, remain / 0.5) : base;
+      }
+      if (now >= totalDuration()) {
+        drawAt(totalDuration());
+        stopPlayback();
+        return;
+      }
+      drawAt(now);
+    } catch {
+      // 渲染抛错时停下并恢复按钮状态，而不是循环静默死亡、进度条冻结在暂停态
+      stopPlayback();
+      return;
+    }
+    // pad 模式下音频播完自然停；loop 模式靠 audioEl.loop 续播。
+    // 用帧调度器而非裸 rAF：切后台时 rAF 停摆但音频继续，进度条会冻结。
+    app.cancelTick = scheduleFrame(tick);
+  };
+  tick();
+}
+
+$("playBtn").addEventListener("click", () => {
+  if (app.exporting) return;
+  if (app.playing) {
+    stopPlayback();
+  } else {
+    audioEl.loop = $("audioMode").value === "loop";
+    playFrom(app.position >= totalDuration() - 0.05 ? 0 : app.position);
+  }
+});
+
+$("seek").addEventListener("input", (e) => {
+  const t = Number(e.target.value);
+  if (app.playing) {
+    app.playT0 = performance.now() - t * 1000;
+    syncAudioTo(t);
+  }
+  drawAt(t);
+});
+// 拖动期间播放循环不回写滑块（见 drawAt），松手后恢复跟随
+$("seek").addEventListener("pointerdown", () => { app.scrubbing = true; });
+window.addEventListener("pointerup", () => { app.scrubbing = false; });
+window.addEventListener("pointercancel", () => { app.scrubbing = false; });
+$("seek").addEventListener("change", () => { app.scrubbing = false; });
+
+// ---------- 导出 ----------
+$("exportBtn").addEventListener("click", async () => {
+  if (app.exporting) return;
+  stopPlayback();
+  app.exporting = true;
+  app.exportAbort = new AbortController();
+  const [w, h] = $("exportSize").value.split("x").map(Number);
+  $("exportBtn").disabled = true;
+  $("exportCancel").hidden = false;
+  $("exportProgress").hidden = false;
+  $("exportResult").hidden = true;
+  // 先重置进度条：不重置的话解码音频期间会停在上次的百分比，看起来像卡住
+  $("exportBar").style.width = "0%";
+  $("exportLabel").textContent = "正在准备音频，约需 " + totalDuration().toFixed(0) + " 秒…";
+  try {
+    const { blob, mime } = await exportVideo({
+      canvas,
+      template: app.template,
+      state: renderState(),
+      duration: totalDuration(),
+      audioBlob: app.audio.blob,
+      audioMode: $("audioMode").value,
+      volume: Number($("volume").value) / 100,
+      width: w,
+      height: h,
+      signal: app.exportAbort.signal,
+      onProgress: (p) => {
+        $("exportBar").style.width = `${Math.round(p * 100)}%`;
+        $("exportLabel").textContent = `正在合成 ${Math.round(p * 100)}%`;
+        $("seek").value = String(p * totalDuration());
+      },
+    });
+    const url = URL.createObjectURL(blob);
+    $("resultVideo").src = url;
+    const dl = $("resultDownload");
+    dl.href = url;
+    dl.download = `${app.template.id}-${w}x${h}.${extensionFor(mime)}`;
+    dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+    $("exportResult").hidden = false;
+    $("exportLabel").textContent = "合成完成";
+  } catch (err) {
+    $("exportLabel").textContent =
+      err.name === "AbortError" ? "已取消导出" : `导出失败：${err.message}`;
+  } finally {
+    app.exporting = false;
+    $("exportBtn").disabled = false;
+    $("exportCancel").hidden = true;
+    drawAt(app.position);
+  }
+});
+
+$("exportCancel").addEventListener("click", () => app.exportAbort?.abort());
+
+// ---------- 初始化 ----------
+selectTemplate(app.template.id);
