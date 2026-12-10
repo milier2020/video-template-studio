@@ -40,7 +40,7 @@ export function extensionFor(mime) {
 export async function exportVideo(opts) {
   const duration = opts.duration ?? opts.template.durationFor?.(opts.state) ?? opts.template.duration;
   if (!(duration > 0)) throw new Error("视频总时长为 0，至少启用一段场景再导出。");
-  const plan = await offlinePlan(opts);
+  const plan = opts.method === "realtime" ? null : await offlinePlan(opts);
   if (plan) {
     opts.onMode?.("offline");
     try {

@@ -55,6 +55,13 @@
               <option value="1920x1080">1920 × 1080</option>
             </select>
           </label>
+          <fieldset class="field field-inline export-method">
+            <legend>导出方式</legend>
+            <label><input type="radio" name="exportMethod" value="offline" checked /> 离线逐帧</label>
+            <span class="panel-note">逐帧编码，不受切标签页影响；速度取决于设备性能，不一定更快，不支持时自动回退实时。</span>
+            <label><input type="radio" name="exportMethod" value="realtime" /> 实时录制</label>
+            <span class="panel-note">按视频时长实时录制，导出时请勿操作浏览器或切换标签页。</span>
+          </fieldset>
           <button id="exportBtn" class="btn btn-primary" type="button">合成并导出视频</button>
           <button id="exportCancel" class="btn btn-ghost" type="button" hidden>取消</button>
         </div>

@@ -566,6 +566,7 @@ $("exportBtn").addEventListener("click", async () => {
       duration: totalDuration(),
       audioBlob: app.audio.blob,
       audioMode: $("audioMode").value,
+      method: document.querySelector('input[name="exportMethod"]:checked')?.value || "offline",
       volume: Number($("volume").value) / 100,
       width: w,
       height: h,
@@ -638,8 +639,17 @@ $("exportBtn").addEventListener("click", async () => {
             if (err.name === "AbortError") throw err;
           }
         }
+        if (embedded) {
+          // 内嵌沙箱会静默拦截 blob 下载且不报错：直接新窗口打开成片让用户保存，
+          // 至少有可见触发；新窗口也被拦截时再退到临时下载链接。
+          const win = window.open(url, "_blank");
+          if (win) {
+            setDownloadStatus("已在新窗口打开成片，请在新窗口里保存（右键/长按视频）。");
+            return;
+          }
+        }
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob); a.download = filename;
+        a.href = URL.createObjectURL(blob); a.download = filename; a.target = "_blank"; a.rel = "noopener";
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
         setDownloadStatus("已开始下载…如无下载，请点「在新窗口打开」保存。");

@@ -345,6 +345,9 @@ body {
   margin-top: 14px;
 }
 .export-row .field { min-width: 170px; }
+.export-method { border: 0; padding: 0; max-width: 360px; }
+.export-method legend { padding: 0; margin-bottom: 6px; }
+.export-method input { width: auto; padding: 0; }
 .progress {
   margin-top: 14px;
   background: var(--panel-2);
