@@ -597,27 +597,13 @@ $("exportBtn").addEventListener("click", async () => {
     dl.href = url;
     $("sandboxNotice").hidden = window.self === window.top;
     if (window.self !== window.top) {
-      // 内嵌沙箱无 allow-downloads：新窗口打开自动下载页，触发下载后自动关闭；
-      // 若仍被拦，页面保留视频可右键/长按保存。
+      // 内嵌沙箱无 allow-downloads，中转页直达又 unauthorized（云浏览器实测）；
+      // 新窗口打开成片右键/长按保存是实测可用路径。
       dl.removeAttribute("download");
-      dl.removeAttribute("target");
-      dl.href = "#";
-      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
-      dl.onclick = (ev) => {
-        ev.preventDefault();
-        const html = `<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><title>下载成片</title></head>
-<body style="font-family:system-ui;background:#0c0d10;color:#f2f3f5;padding:24px">
-<p>正在下载 ${filename}…若没有开始，请右键下方视频保存。</p>
-<video src="${url}" controls playsinline style="max-width:100%"></video>
-<script>
-const a=document.createElement("a");a.href="${url}";a.download="${filename}";
-document.body.appendChild(a);a.click();a.remove();
-setTimeout(()=>window.close(),3000);
-<\/script></body></html>`;
-        const pageUrl = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-        const win = window.open(pageUrl, "_blank");
-        setDownloadStatus(win ? `正在下载：${filename}…` : "新窗口被拦截，请右键上方视频保存。");
-      };
+      dl.target = "_blank"; dl.rel = "noopener";
+      dl.href = url;
+      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB，新窗口保存）`;
+      dl.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
     } else {
       dl.download = filename;
       dl.removeAttribute("target");
