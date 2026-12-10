@@ -466,3 +466,15 @@ body {
   .template-list { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; }
   .template-card-wrap { flex: 1 1 100%; }
 }
+
+/* 左右分别滑动：宽屏时页面不滚，左侧预览列与右侧控件列各自独立滚动 */
+@media (min-width: 761px) {
+  html, body { height: 100dvh; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  .topbar, .template-strip { flex: none; }
+  .layout { flex: 1; min-height: 0; padding-bottom: 16px; align-items: stretch; }
+  .stage, .controls { overflow-y: auto; overscroll-behavior: contain; min-height: 0; scrollbar-width: thin; }
+  .stage { position: static; padding-right: 4px; }
+  .controls { padding-right: 4px; align-content: start; }
+  .stage:has(#exportResult:not([hidden])) { position: static; }
+}
