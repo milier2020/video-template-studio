@@ -213,22 +213,35 @@ body {
 
 /* 图片槽位 */
 .slot-group-title {
-  margin: 18px 4px 10px;
-  font-size: 13px;
-  color: var(--muted);
-  letter-spacing: 0.08em;
+  margin: 22px 0 12px;
+  padding: 8px 12px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.04em;
+  background: var(--panel-2);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
 }
 .slot-group-title:first-child { margin-top: 2px; }
-.slot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 560px) { .slot-grid { grid-template-columns: 1fr; } }
+/* 右侧只显示一列，卡片铺满容器宽 */
+.slot-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
 
 .slot-card {
   background: var(--panel-2);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 10px;
+  padding: 12px;
   display: grid;
-  gap: 8px;
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
+  column-gap: 16px;
+  row-gap: 8px;
+  align-content: start;
+}
+.slot-card .slot-thumb { grid-row: 1 / span 6; align-self: start; }
+@media (max-width: 560px) {
+  .slot-card { grid-template-columns: 1fr; }
+  .slot-card .slot-thumb { grid-row: auto; }
 }
 .slot-card.dragover { border-color: var(--accent); }
 .slot-thumb {
