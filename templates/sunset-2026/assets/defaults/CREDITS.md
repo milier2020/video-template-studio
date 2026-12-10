@@ -1,7 +1,7 @@
 # 默认图来源（Wikimedia Commons，均裁切为 1920×1080）
 
-模板封面 `../cover.jpg`（1280×720）由模板渲染默认图 img01 的开场画面生成，
-来源与许可即下方第 01 项。
+模板封面 `../cover.jpg`（1600×1200）与首帧预览图 `../poster.jpg`（1920×1080）
+由默认图 img01、img06、img11、img16 四联拼合生成，来源与许可即下方第 01、06、11、16 项。
 
 01. Highway 13 smoky sunset.jpg — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Highway_13_smoky_sunset.jpg
 02. Highway Sunset.jpg — CC BY 2.0 — https://commons.wikimedia.org/wiki/File:Highway_Sunset.jpg
