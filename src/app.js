@@ -597,13 +597,13 @@ $("exportBtn").addEventListener("click", async () => {
     dl.href = url;
     $("sandboxNotice").hidden = window.self === window.top;
     if (window.self !== window.top) {
-      // 内嵌沙箱无 allow-downloads，中转页直达又 unauthorized（云浏览器实测）；
-      // 新窗口打开成片右键/长按保存是实测可用路径。
-      dl.removeAttribute("download");
-      dl.target = "_blank"; dl.rel = "noopener";
-      dl.href = url;
-      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB，新窗口保存）`;
-      dl.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
+      // 内嵌沙箱无 allow-downloads 时点击会被静默拦截，页面无法监测到拦截；
+      // 仍保留真实下载链接（宿主放开后即可直接下载），保存走下方新窗口按钮。
+      dl.removeAttribute("target");
+      dl.download = filename;
+      dl.onclick = null;
+      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+      setDownloadStatus("若点击下载无反应，请用下方「在新窗口打开」保存。");
     } else {
       dl.download = filename;
       dl.removeAttribute("target");
