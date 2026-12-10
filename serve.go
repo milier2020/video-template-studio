@@ -4,11 +4,11 @@
 package main
 
 import (
-	"errors"
 	"archive/zip"
 	"bytes"
 	"embed"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -18,9 +18,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"syscall"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -46,6 +46,78 @@ func rootDir() string {
 	}
 	wd, _ := os.Getwd()
 	return wd
+}
+
+const appID = "video-template-studio"
+
+// pingInstance 判断某端口上是否已在运行本工具（含无 /api/ping 的旧版本，靠页面标题识别）。
+func pingInstance(port int) bool {
+	client := &http.Client{Timeout: 400 * time.Millisecond}
+	for _, path := range []string{"/api/ping", "/"} {
+		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d%s", port, path))
+		if err != nil {
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		resp.Body.Close()
+		if strings.Contains(string(body), appID) || strings.Contains(string(body), "<title>视频合成工具") {
+			return true
+		}
+	}
+	return false
+}
+
+func lockPath() string {
+	return filepath.Join(os.TempDir(), "video-template-studio.lock")
+}
+
+// acquireSingleInstance 单实例：双击两次只开一个服务。
+// 已有实例在跑时打开它的页面并返回 handled=true，调用方直接退出；
+// 否则抢占锁文件（防同时双击的竞态），返回 release 在退出时清理。
+// 锁文件内容为实例端口，绑定成功后由 writeLockPort 写入。
+func acquireSingleInstance(noBrowser bool) (release func(), handled bool) {
+	lock := lockPath()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		f, err := os.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err == nil {
+			fmt.Fprintf(f, "0")
+			f.Close()
+			return func() { _ = os.Remove(lock) }, false
+		}
+		// 锁已存在：读端口探活，在跑就打开页面退出
+		if data, e := os.ReadFile(lock); e == nil {
+			if p, e2 := strconv.Atoi(strings.TrimSpace(string(data))); e2 == nil && p > 0 && pingInstance(p) {
+				url := fmt.Sprintf("http://localhost:%d/", p)
+				fmt.Printf("视频合成工具已在运行：%s，不再启动第二个服务\n", url)
+				if !noBrowser {
+					openBrowser(url)
+				}
+				return nil, true
+			}
+		}
+		// 探活失败：可能是对方刚抢锁还没绑端口，稍等；锁太旧则视为残留清理重试
+		if info, e := os.Stat(lock); e == nil && time.Since(info.ModTime()) > 2*time.Second {
+			// 再确认一次端口确实没在跑，且锁文件没被别人换新，避免误删刚启动实例的锁
+			data, _ := os.ReadFile(lock)
+			p, _ := strconv.Atoi(strings.TrimSpace(string(data)))
+			if p <= 0 || !pingInstance(p) {
+				if info2, e2 := os.Stat(lock); e2 == nil && info2.ModTime().Equal(info.ModTime()) {
+					_ = os.Remove(lock)
+					continue
+				}
+			}
+		}
+		if time.Now().After(deadline) {
+			// 等不到也清不掉就放行启动，避免用户被锁死打不开
+			return func() {}, false
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+}
+
+func writeLockPort(port int) {
+	_ = os.WriteFile(lockPath(), []byte(strconv.Itoa(port)), 0o644)
 }
 
 func openBrowser(url string) {
@@ -77,6 +149,22 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+
+	// 单实例：默认端口双击两次只开一个服务，已有实例则打开其页面退出。
+	// 显式 --port（开发多开）与自升级重启（旧进程即将退出）不走单实例。
+	explicitPort := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "port" {
+			explicitPort = true
+		}
+	})
+	if !explicitPort && os.Getenv("VTS_RESTARTED") == "" {
+		release, handled := acquireSingleInstance(*noBrowser)
+		if handled {
+			return
+		}
+		defer release()
 	}
 
 	// 127.0.0.1 与 ::1 都要空闲才用该端口：只查 IPv4 时，
@@ -116,6 +204,9 @@ func main() {
 		os.Exit(1)
 	}
 	serverListener = ln
+	if !explicitPort {
+		writeLockPort(*port)
+	}
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	fmt.Printf("视频合成工具 %s 已启动：%s（Ctrl+C 停止）\n", version, url)
 	go func() { // 后台检查新版本，只提示不自动替换
@@ -134,6 +225,10 @@ func main() {
 		handler = http.FileServer(http.FS(assets))
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		fmt.Fprint(w, appID+" "+version)
+	})
 	mux.HandleFunc("/api/update/check", handleUpdateCheck)
 	mux.HandleFunc("/api/update/apply", handleUpdateApply)
 	mux.Handle("/", handler)
