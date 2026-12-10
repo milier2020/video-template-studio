@@ -25,6 +25,7 @@ export const sunset2026 = {
   description:
     "19 张落日照片，剪成一支会发光的短片。",
   cover: "templates/sunset-2026/assets/cover.jpg",
+  author: { name: "milier2020", url: "https://github.com/milier2020/video-template-studio" },
   width: 1280,
   height: 720,
   duration: 33.67, // 各转场默认时长之和（原片 23.25s × 1.45 放慢，逐段取整到 0.01s）

@@ -9,6 +9,7 @@ export const exampleTemplate = {
   name: "示例模板",
   description: "两张图交叉淡入淡出的最小骨架，演示模板接口。",
   cover: "templates/sunset-2026/assets/cover.jpg", // 占位：换成 templates/<your-id>/assets/cover.jpg
+  author: { name: "你的 GitHub 用户名", url: "https://github.com/你的用户名/你的仓库" }, // 卡片下显示作者并链接到其仓库
   width: 1280,
   height: 720,
   duration: 6, // 秒；带 segments 时还要实现 durationFor，见规范

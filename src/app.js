@@ -79,7 +79,12 @@ function renderTemplateList() {
         <strong>${tpl.name}</strong>
         <p>${tpl.description}</p>
         <span>${tpl.slots.length} 张图片 · ${(tpl.id === app.template.id ? totalDuration() : tpl.duration).toFixed(1)} 秒 · ${tpl.width}×${tpl.height}</span>
+        ${tpl.author ? `<span class="template-author">作者 <span class="template-author-link" data-author-url="${tpl.author.url}">${tpl.author.name}</span></span>` : ""}
       </span>`;
+    btn.querySelector(".template-author-link")?.addEventListener("click", (e) => {
+      e.stopPropagation(); // 点作者名去其 GitHub 仓库，不切换模板
+      window.open(e.currentTarget.dataset.authorUrl, "_blank", "noopener");
+    });
     btn.addEventListener("click", () => selectTemplate(tpl.id));
     list.appendChild(btn);
   }
