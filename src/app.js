@@ -124,6 +124,7 @@ async function loadDefaultImages(template) {
 }
 
 async function selectTemplate(id) {
+  if (app.template && app.template.id === id) return; // 已选中再点不重置
   const poster = $("poster");
   const tpl0 = templates.find((t) => t.id === id);
   if (poster && tpl0) { poster.src = tpl0.poster || tpl0.cover; poster.hidden = false; }
