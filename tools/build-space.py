@@ -5,8 +5,8 @@ The repo is the single source of truth: edit code/assets here, then run
 `python3 tools/build-space.py` to regenerate the Space. Never hand-edit the
 Space's index.html.
 
-Only transforms: inline CSS/GSAP, ES modules -> classic IIFE bundle
-(import/export lines replaced, bodies verbatim), asset paths
+Only transforms: inline CSS/GSAP, ES modules (incl. vendor muxers) ->
+classic IIFE bundle (import/export lines replaced, bodies verbatim), asset paths
 templates/<id>/assets/... -> assets/<prefix>-..., drop the 检查更新
 button+code (Space cannot self-update).
 """
@@ -20,6 +20,8 @@ commit = subprocess.check_output(["git", "-C", str(REPO), "rev-parse", "--short"
 MODULES = [
     ("src/renderer.js", "__renderer"),
     ("src/frame-scheduler.js", "__frameScheduler"),
+    ("vendor/mp4-muxer/mp4-muxer.mjs", "__mp4Muxer"),
+    ("vendor/webm-muxer/webm-muxer.mjs", "__webmMuxer"),
     ("src/exporter.js", "__exporter"),
     ("templates/sunset-2026/template.js", "__sunset2026"),
     ("templates/wen-chen-yuan/template.js", "__wenChenYuan"),
@@ -29,6 +31,8 @@ MODULES = [
 PATH2VAR = {
     "src/renderer.js": "__renderer",
     "src/frame-scheduler.js": "__frameScheduler",
+    "vendor/mp4-muxer/mp4-muxer.mjs": "__mp4Muxer",
+    "vendor/webm-muxer/webm-muxer.mjs": "__webmMuxer",
     "src/exporter.js": "__exporter",
     "templates/sunset-2026/template.js": "__sunset2026",
     "templates/wen-chen-yuan/template.js": "__wenChenYuan",
@@ -60,11 +64,17 @@ def transform(rel):
     src = src.replace("templates/wen-chen-yuan/assets/cover.jpg", "assets/wen-chen-yuan-cover.jpg")
     imports = []  # (names, var)
     def grab_import(m):
-        names = [n.strip() for n in m.group(1).split(",") if n.strip()]
+        # `Muxer as Mp4Muxer` -> destructuring alias `Muxer: Mp4Muxer`
+        names = [n.strip().replace(" as ", ": ") for n in m.group(1).split(",") if n.strip()]
         imports.append((names, PATH2VAR[resolve_import(rel, m.group(2))]))
         return ""
     src = re.sub(r'import\s*\{([^}]*)\}\s*from\s*"([^"]+)";', grab_import, src)
     exports = re.findall(r'^export\s+(?:async\s+)?(?:function|const|let|class)\s+(\w+)', src, re.M)
+    # vendor muxers end with a bare `export { A, B };` block
+    def grab_export_block(m):
+        exports.extend(n.strip() for n in m.group(1).split(",") if n.strip())
+        return ""
+    src = re.sub(r'^export\s*\{([^}]*)\};?', grab_export_block, src, flags=re.M)
     src = re.sub(r'^export\s+', '', src, flags=re.M)
     assert not re.search(r'^\s*(import|export)\s', src, re.M), rel
     prelude = "".join(f"const {{ {', '.join(names)} }} = {var};\n" for names, var in imports)
@@ -101,7 +111,7 @@ assert 'type="module"' not in html and 'src="src/' not in html
 assert "templates/sunset-2026/assets" not in html and "templates/wen-chen-yuan/assets" not in html
 
 header = (f"<!-- 由仓库 video-template-studio（commit {commit}）机械打包生成，请勿手改本文件；"
-          "改动只改仓库，再运行 tools/build-space.py 重新打包同步空间。打包仅做：内联 CSS/GSAP、"
+          "改动只改仓库，再运行 tools/build-space.py 重新打包同步空间。打包仅做：内联 CSS/GSAP/muxer、"
           "ES module 转经典脚本、图片路径改 assets/、去掉检查更新按钮及代码（空间版不支持自升级）、"
           "默认打开模板「问尘缘」。 -->\n")
 html = html.replace("<!doctype html>\n", "<!doctype html>\n" + header, 1)
