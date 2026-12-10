@@ -9,7 +9,7 @@ export const exampleTemplate = {
   name: "示例模板",
   description: "两张图交叉淡入淡出的最小骨架，演示模板接口。",
   cover: "templates/sunset-2026/assets/cover.jpg", // 占位：换成 templates/<your-id>/assets/cover.jpg
-  author: { name: "你的 GitHub 用户名", url: "https://github.com/你的用户名/你的仓库" }, // 可留占位：PR 合并后自动按 PR 作者填写；也可自己改好
+  author: { name: "你的 GitHub 用户名", url: "https://github.com/你的用户名" }, // 作者 GitHub 主页；可留占位，PR 合并后维护者补齐，也可自己改好
   width: 1280,
   height: 720,
   duration: 6, // 秒；带 segments 时还要实现 durationFor，见规范

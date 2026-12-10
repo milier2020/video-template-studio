@@ -35,7 +35,7 @@ templates/<your-id>/
 | `name` | string | ✓ | 模板卡片标题 |
 | `description` | string | ✓ | 一句话说明（卡片副标题） |
 | `cover` | string | ✓ | 封面图仓库根相对路径 |
-| `author` | `{ name, url }` | 可选 | 作者名与 GitHub 仓库链接，显示在模板卡片下；留占位或不填时，PR 合并后自动按 PR 作者填写（名=提交者用户名，链接=其 fork 仓库，同仓分支 PR 用作者主页），自己写好的不覆盖 |
+| `author` | `{ name, url }` | 可选 | 作者名与 GitHub 主页链接，显示在模板卡片下；留占位或不填时，PR 合并后维护者补齐（名=提交者用户名，链接=其 GitHub 主页），自己写好的不覆盖 |
 | `width` / `height` | number | ✓ | 模板画幅（预览画布尺寸），如 1280×720 |
 | `duration` | number | ✓ | 默认总时长（秒）；带 `segments` 时应等于各段 `defaultDuration` 之和 |
 | `fps` | number | — | 帧率标注（当前仅展示/记录用途） |
@@ -190,7 +190,7 @@ export const myTemplate = {
   name: "我的模板",
   description: "一句话说明",
   cover: "templates/my-template/assets/cover.jpg",
-  author: { name: "你的 GitHub 用户名", url: "https://github.com/你的用户名/你的仓库" },
+  author: { name: "你的 GitHub 用户名", url: "https://github.com/你的用户名" },
   width: 1280, height: 720, duration: 6, fps: 30,
   defaultAudio: null, // 或 { src: "templates/my-template/assets/audio/default.mp3", name: "默认音乐" }
   slots: [ /* 见第 3 节 */ ],

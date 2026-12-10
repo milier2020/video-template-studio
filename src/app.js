@@ -82,7 +82,7 @@ function renderTemplateList() {
         ${tpl.author ? `<span class="template-author">作者 <span class="template-author-link" data-author-url="${tpl.author.url}">${tpl.author.name}</span></span>` : ""}
       </span>`;
     btn.querySelector(".template-author-link")?.addEventListener("click", (e) => {
-      e.stopPropagation(); // 点作者名去其 GitHub 仓库，不切换模板
+      e.stopPropagation(); // 点作者名去其 GitHub 主页，不切换模板
       window.open(e.currentTarget.dataset.authorUrl, "_blank", "noopener");
     });
     btn.addEventListener("click", () => selectTemplate(tpl.id));
