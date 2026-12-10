@@ -617,7 +617,7 @@ $("exportBtn").addEventListener("click", async () => {
     // 手机上分享保存是主要保存方式：触屏设备始终显示（内嵌沙箱里 canShare 可能误报 false，
     // 点击时再实际调用 navigator.share，失败把原因显示出来）
     // 明确区分手机/PC：粗指针触屏或移动 UA 为手机。手机只显示分享、PC 只显示下载
-    const touch = matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    const touch = navigator.userAgentData?.mobile === true || /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
     shareBtn.hidden = !touch;
     dl.hidden = touch;
     if (touch) {
