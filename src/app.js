@@ -79,14 +79,22 @@ function renderTemplateList() {
         <strong>${tpl.name}</strong>
         <p>${tpl.description}</p>
         ${tpl.id === app.template.id ? '<span class="template-badge">已选择</span>' : ""}
-        ${tpl.author ? `<span class="template-author">作者 <span class="template-author-link" data-author-url="${tpl.author.url}">${tpl.author.name}</span></span>` : ""}
       </span>`;
-    btn.querySelector(".template-author-link")?.addEventListener("click", (e) => {
-      e.stopPropagation(); // 点作者名去其 GitHub 主页，不切换模板
-      window.open(e.currentTarget.dataset.authorUrl, "_blank", "noopener");
-    });
     btn.addEventListener("click", () => selectTemplate(tpl.id));
-    list.appendChild(btn);
+    // 作者链接放在卡片按钮之外，避免嵌套点击冲突
+    const wrap = document.createElement("div");
+    wrap.className = "template-card-wrap";
+    wrap.appendChild(btn);
+    if (tpl.author) {
+      const a = document.createElement("a");
+      a.className = "template-author";
+      a.href = tpl.author.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = `作者 ${tpl.author.name} ↗`;
+      wrap.appendChild(a);
+    }
+    list.appendChild(wrap);
   }
 }
 
