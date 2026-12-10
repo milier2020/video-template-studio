@@ -26,7 +26,7 @@ jobs:
           mkdir -p bin
           for t in "windows amd64 .exe" "darwin amd64 " "darwin arm64 " "linux amd64 " "linux arm64 "; do
             set -- $t
-            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "bin/serve-$1-$2$3" tools/serve.go
+            GOOS=$1 GOARCH=$2 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "bin/serve-$1-$2$3" serve.go
           done
           ls -lh bin/
 

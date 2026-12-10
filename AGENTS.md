@@ -33,6 +33,7 @@ vendor/                     本地打包的第三方库（离线可用，勿改�
   three/                    Three.js 0.160.0，ES module 按需 import
 docs/TEMPLATE_GUIDE.md      模板开发规范
 tests/                      node 直接跑的自检（无测试框架）
+serve.go                    预览服务器（go:embed 嵌入 index.html/src/templates/vendor，单文件双击启动）
 tools/serve.py              零依赖预览服务器（自动选端口、开浏览器）
 start.bat / start.command / start.sh   Windows / macOS / Linux 一键启动
 ```

@@ -1,9 +1,10 @@
-// 一键启动本地预览：零依赖静态服务器，自动选空闲端口并打开浏览器。
+// 一键启动本地预览：页面资源全部嵌入二进制，单个文件双击即可运行。
 // 用法：serve [--port 8000] [--no-browser]
-// 预编译版在 bin/ 下（Windows/macOS/Linux），无需安装 Python 或 Go。
+// 预编译版随 Release 分发（Windows/macOS/Linux），无需安装 Python 或 Go。
 package main
 
 import (
+	"embed"
 	"flag"
 	"fmt"
 	"net"
@@ -14,6 +15,9 @@ import (
 	"runtime"
 	"time"
 )
+
+//go:embed index.html src templates vendor
+var assets embed.FS
 
 func rootDir() string {
 	// 优先可执行文件所在目录的上级（bin/serve-*），其次当前目录
@@ -64,5 +68,12 @@ func main() {
 	if !*noBrowser {
 		go func() { time.Sleep(500 * time.Millisecond); openBrowser(url) }()
 	}
-	_ = http.Serve(ln, http.FileServer(http.Dir(rootDir())))
+	// 优先用磁盘上的页面文件（开发时改完即生效），找不到则用嵌入资源
+	var handler http.Handler
+	if _, err := os.Stat(filepath.Join(rootDir(), "index.html")); err == nil {
+		handler = http.FileServer(http.Dir(rootDir()))
+	} else {
+		handler = http.FileServer(http.FS(assets))
+	}
+	_ = http.Serve(ln, handler)
 }

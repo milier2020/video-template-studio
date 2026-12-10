@@ -39,7 +39,7 @@
 - **macOS**：双击 `start.command`（首次可能需右键 → 打开）
 - **Linux**：`./start.sh`
 
-从 Release 下载的 zip 内含 `bin/` 预编译 Go 静态服务器（Windows/macOS/Linux，含 arm64），无需安装 Python，脚本自动选空闲端口并打开浏览器预览；`git clone` 的源码不含 bin，脚本回退 Python 3（`tools/serve.py`），或用 `go build tools/serve.go` 自行编译。
+从 Release 下载的 zip 内含 `bin/` 预编译 Go 静态服务器（Windows/macOS/Linux，含 arm64），无需安装 Python，脚本自动选空闲端口并打开浏览器预览；`git clone` 的源码不含 bin，脚本回退 Python 3（`tools/serve.py`），或用 `go build serve.go` 自行编译。
 手动方式：`python3 tools/serve.py`（`--port` 指定端口，`--no-browser` 不开浏览器）。
 注意 ES module 需要 http 协议，不能用 `file://` 直接打开 `index.html`。
 
@@ -48,11 +48,11 @@
 Release 提供两种下载：
 
 - **完整包（推荐）**：`video-template-studio-<版本号>.zip`，内含全部页面文件和 `bin/` 下各平台预编译服务器，解压后双击启动脚本即可。
-- **单独二进制**：`video-template-studio-serve-<版本号>-<系统>-<架构>`，只是预览服务器本身，需放在项目目录里运行（它服务当前目录的页面文件），单独下载不能替代完整包。
+- **单独二进制**：`video-template-studio-serve-<版本号>-<系统>-<架构>`，页面资源已全部嵌入，单个文件双击即可启动，不需要其它文件。
 
 按系统选择：Windows 用 `windows-amd64.exe`；macOS Intel 用 `darwin-amd64`、Apple 芯片（M 系列）用 `darwin-arm64`；Linux 按架构选 `linux-amd64` / `linux-arm64`。
 
-直接运行（在项目目录里）：
+直接运行：
 
 ```bash
 # macOS / Linux
@@ -91,7 +91,7 @@ templates/
 vendor/                     本地第三方库：GSAP 3.15.1（动画）/ Three.js 0.160.0（3D）
 docs/TEMPLATE_GUIDE.md      模板开发规范
 tests/                      自检：node tests/template.test.mjs && node tests/vendor.test.mjs
-tools/serve.go / serve.py   一键启动用的预览服务器（预编译版随 Release zip 分发）
+serve.go / tools/serve.py   一键启动用的预览服务器（serve.go 嵌入全部页面资源）
 AGENTS.md                   给 AI Agent 的快速入口（地图/命令/红线）
 ```
 
