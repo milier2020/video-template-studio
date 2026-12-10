@@ -148,37 +148,31 @@ func newerVersion(latest, current string) bool {
 	return false
 }
 
-// latestRelease 返回最新 tag 与本平台 zip 的下载地址。仓库未公开时 GitHub 返回 404。
+// latestRelease 返回最新 tag 与本平台 zip 的下载地址。
+// 不用 api.github.com（未登录限流 60 次/小时/IP，共享出口易 403），
+// 改走 github.com 的 releases/latest 跳转取 tag，附件名按发版规则拼。
 func latestRelease() (tag, assetURL string, err error) {
-	client := &http.Client{Timeout: 15 * time.Second}
-	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+updateRepo+"/releases/latest", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	req, _ := http.NewRequest("GET", "https://github.com/"+updateRepo+"/releases/latest", nil)
 	req.Header.Set("User-Agent", "video-template-studio/"+version)
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", "", err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", "", fmt.Errorf("GitHub 返回 %s（仓库未公开时无法检查）", resp.Status)
+	loc := resp.Header.Get("Location")
+	idx := strings.LastIndex(loc, "/tag/")
+	if idx < 0 {
+		return "", "", fmt.Errorf("GitHub 返回 %s，无法取得最新版本", resp.Status)
 	}
-	var rel struct {
-		TagName string `json:"tag_name"`
-		Assets  []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return "", "", err
-	}
-	want := fmt.Sprintf("video-template-studio-%s-%s-%s.zip", rel.TagName, runtime.GOOS, runtime.GOARCH)
-	for _, a := range rel.Assets {
-		if a.Name == want {
-			return rel.TagName, a.URL, nil
-		}
-	}
-	return rel.TagName, "", fmt.Errorf("最新版 %s 没有本平台（%s/%s）的包", rel.TagName, runtime.GOOS, runtime.GOARCH)
+	tag = loc[idx+len("/tag/"):]
+	asset := fmt.Sprintf("video-template-studio-%s-%s-%s.zip", tag, runtime.GOOS, runtime.GOARCH)
+	return tag, "https://github.com/" + updateRepo + "/releases/download/" + tag + "/" + asset, nil
 }
 
 func selfUpdate() error {
