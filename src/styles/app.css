@@ -58,7 +58,7 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 40%, 540px);
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 45%, 620px);
   gap: 20px;
   padding-top: 16px;
   padding-bottom: 48px;
