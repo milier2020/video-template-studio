@@ -592,11 +592,13 @@ $("exportBtn").addEventListener("click", async () => {
       $("exportLabel").textContent = msg;
     };
     $("downloadStatus").textContent = "";
-    $("resultOpen").onclick = () => {
-      // 沙箱里 window.open 可能已打开新标签却返回 null，不能据此报被拦截
-      window.open(url, "_blank");
-      setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存；若没打开，请长按/右键上方视频保存。");
-    };
+    // 真实链接触发：程序化 click/window.open 在内嵌沙箱会被静默拦截，
+    // 用户直接点挂好 href/download 的链接才走浏览器原生下载，也可右键/长按另存。
+    dl.href = url; dl.download = filename;
+    dl.onclick = () => setDownloadStatus(`正在下载：${filename}…如被拦截，可右键/长按此链接另存，或用「在新窗口打开」。`);
+    const openLink = $("resultOpen");
+    openLink.href = url;
+    openLink.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
     const shareBtn = $("resultShare");
     const shareFile = new File([blob], filename, { type: mime });
     shareBtn.hidden = !navigator.canShare?.({ files: [shareFile] });
@@ -607,19 +609,6 @@ $("exportBtn").addEventListener("click", async () => {
       } catch (err) {
         setDownloadStatus(err.name === "AbortError" ? "已取消分享" : `分享失败：${err.message}`);
       }
-    };
-    dl.onclick = () => {
-      // 内嵌沙箱会静默拦截 blob 下载（云浏览器实测无文件落盘），但新窗口打开可用：
-      // 内嵌时直接新窗口打开成片保存；非内嵌才同步触发带文件名的下载。
-      if (window.self !== window.top) {
-        window.open(url, "_blank");
-        setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
-        return;
-      }
-      const a = document.createElement("a");
-      a.href = url; a.download = filename;
-      document.body.appendChild(a); a.click(); a.remove();
-      setDownloadStatus(`已触发下载：${filename}。`);
     };
     $("exportResult").hidden = false;
     $("exportLabel").textContent = "合成完成";
