@@ -469,12 +469,13 @@ body {
 /* 左右分别滑动：宽屏时左右列各自独立滚动，但页面本身仍可下滑，
    不锁 body 高度（内嵌 iframe 里 100dvh 与可见高度不一致会把页面卡死） */
 @media (min-width: 761px) {
-  .stage, .controls {
+  .controls {
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .stage { position: sticky; top: 16px; padding-right: 4px; }
+  /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半 */
+  .stage { position: sticky; top: 16px; }
   .controls { padding-right: 4px; }
 }
 
