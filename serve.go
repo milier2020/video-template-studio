@@ -4,6 +4,7 @@
 package main
 
 import (
+	"errors"
 	"archive/zip"
 	"bytes"
 	"embed"
@@ -17,6 +18,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"strconv"
 	"strings"
 	"time"
@@ -77,14 +79,24 @@ func main() {
 		return
 	}
 
-	var ln net.Listener
+	// 127.0.0.1 与 ::1 都要空闲才用该端口：只查 IPv4 时，
+	// 本机已有服务占 ::1:8000（如部分开发服务器），浏览器访问 localhost
+	// 可能先走 IPv6 落到那个服务上，看起来像端口没顺延。
+	var ln, ln6 net.Listener
 	var err error
 	for p := *port; p < *port+100; p++ {
 		ln, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
-		if err == nil {
-			*port = p
-			break
+		if err != nil {
+			continue
 		}
+		ln6, err = net.Listen("tcp", fmt.Sprintf("[::1]:%d", p))
+		if err != nil && errors.Is(err, syscall.EADDRINUSE) {
+			_ = ln.Close()
+			ln = nil
+			continue
+		}
+		*port = p
+		break
 	}
 	if ln == nil {
 		fmt.Fprintf(os.Stderr, "%d 起 100 个端口都被占用，请用 --port 指定其它端口\n", *port)
@@ -112,6 +124,9 @@ func main() {
 	mux.HandleFunc("/api/update/check", handleUpdateCheck)
 	mux.HandleFunc("/api/update/apply", handleUpdateApply)
 	mux.Handle("/", handler)
+	if ln6 != nil {
+		go func() { _ = http.Serve(ln6, mux) }()
+	}
 	_ = http.Serve(ln, mux)
 }
 
