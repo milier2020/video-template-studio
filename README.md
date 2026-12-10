@@ -8,6 +8,8 @@
 
 全部在浏览器本地完成，图片和音频不上传任何服务器。
 
+**[👉 在线体验](https://muse.ai/s/video-template-studio-xqxs6xxs6ub2ky/UEYImbZMDNmYfBZm7jFk-kuWWLSEcN1-gUOjaLeouc0)**
+
 
 </div>
 
@@ -30,6 +32,7 @@
 
 | 模板 | 图片数量 | 时长 | 画幅 |
 | --- | --- | --- | --- |
+| 问尘缘 | 10 张 | 40 秒（可自定义） | 720P / 1080P |
 | 2026 · 不负热爱 | 19 张 | 默认 33.7 秒（可自定义） | 720P / 1080P |
 
 > 模板拆解见 [templates/sunset-2026/README.md](templates/sunset-2026/README.md)。
