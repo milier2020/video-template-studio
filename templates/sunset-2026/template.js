@@ -315,7 +315,7 @@ function drawCurl(ctx, t, state, W, H, index, start, fromLeft, isLast) {
   // 弧边亮线
   ctx.save();
   ctx.beginPath();
-  arcPath(R - 1);
+  arcPath(Math.max(0, R - 1));
   ctx.strokeStyle = "rgba(255,255,255,0.35)";
   ctx.lineWidth = Math.max(1.5, H * 0.003);
   ctx.stroke();
