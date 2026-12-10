@@ -67,7 +67,11 @@ python3 tools/serve.py --port 9000 --no-browser
 
 ### 二进制参数与打不开时
 
-参数：`--port` 起始端口（默认 8000，被占用自动顺延），`--no-browser` 不自动打开浏览器。
+参数：`--port` 起始端口（默认 8000，被占用自动顺延），`--no-browser` 不自动打开浏览器，
+`--version` 显示版本号，`--update` 检查 GitHub 最新版并下载替换自身。
+
+自升级：启动时后台检查新版本并在终端提示；页面标题旁「检查更新」按钮可一键下载
+对应系统的 Release 包、替换程序并自动重启（仓库公开后可用）。
 
 - **macOS**：未签名程序会被 Gatekeeper 拦。右键文件 → 打开，
   或先执行 `xattr -d com.apple.quarantine video-template-studio`。

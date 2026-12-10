@@ -584,3 +584,29 @@ $("exportCancel").addEventListener("click", () => app.exportAbort?.abort());
 
 // ---------- 初始化 ----------
 selectTemplate(app.template.id);
+
+// ---------- 检查更新（仅二进制版有 /api/update 接口） ----------
+$("updateBtn")?.addEventListener("click", async () => {
+  const btn = $("updateBtn");
+  btn.disabled = true;
+  btn.textContent = "检查中…";
+  try {
+    const r = await fetch("/api/update/check");
+    if (!r.ok) throw new Error("no-api");
+    const d = await r.json();
+    if (d.error) { alert(`检查更新失败：${d.error}`); return; }
+    if (!d.hasUpdate) { alert(`已是最新版本 ${d.current}`); return; }
+    if (!confirm(`发现新版本 ${d.latest}（当前 ${d.current}），下载并升级？升级后程序会自动重启。`)) return;
+    btn.textContent = "升级中…";
+    const r2 = await fetch("/api/update/apply", { method: "POST" });
+    const d2 = await r2.json();
+    if (!d2.ok) { alert(`升级失败：${d2.error}`); return; }
+    alert(`已升级到 ${d2.latest}，程序重启中，页面即将刷新`);
+    setTimeout(() => location.reload(), 2000);
+  } catch {
+    alert("当前不是二进制版（或接口不可用），无法在线升级，请到 GitHub Release 下载新版");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "检查更新";
+  }
+});

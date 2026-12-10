@@ -4,17 +4,28 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"embed"
+	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"time"
 )
+
+// version 由 Release 工作流用 -ldflags "-X main.version=<tag>" 注入；本地构建为 dev。
+var version = "dev"
+
+const updateRepo = "milier2020/video-template-studio"
 
 //go:embed index.html src templates vendor
 var assets embed.FS
@@ -48,7 +59,20 @@ func openBrowser(url string) {
 func main() {
 	port := flag.Int("port", 8000, "起始端口（被占用时自动顺延）")
 	noBrowser := flag.Bool("no-browser", false, "不自动打开浏览器")
+	doUpdate := flag.Bool("update", false, "检查 GitHub 最新版本，有新版则下载替换自身后退出")
+	showVersion := flag.Bool("version", false, "显示版本号")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println(version)
+		return
+	}
+	if *doUpdate {
+		if err := selfUpdate(); err != nil {
+			fmt.Fprintln(os.Stderr, "升级失败：", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	var ln net.Listener
 	var err error
@@ -64,7 +88,12 @@ func main() {
 		os.Exit(1)
 	}
 	url := fmt.Sprintf("http://localhost:%d/", *port)
-	fmt.Printf("视频合成工具已启动：%s（Ctrl+C 停止）\n", url)
+	fmt.Printf("视频合成工具 %s 已启动：%s（Ctrl+C 停止）\n", version, url)
+	go func() { // 后台检查新版本，只提示不自动替换
+		if latest, _, err := latestRelease(); err == nil && newerVersion(latest, version) {
+			fmt.Printf("发现新版本 %s（当前 %s），可在页面点「检查更新」或运行 --update 升级\n", latest, version)
+		}
+	}()
 	if !*noBrowser {
 		go func() { time.Sleep(500 * time.Millisecond); openBrowser(url) }()
 	}
@@ -75,5 +104,200 @@ func main() {
 	} else {
 		handler = http.FileServer(http.FS(assets))
 	}
-	_ = http.Serve(ln, handler)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/update/check", handleUpdateCheck)
+	mux.HandleFunc("/api/update/apply", handleUpdateApply)
+	mux.Handle("/", handler)
+	_ = http.Serve(ln, mux)
+}
+
+// ---------- 自升级：检查 GitHub Release，下载对应平台 zip 替换自身 ----------
+
+func parseVersion(v string) []int {
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	parts := strings.Split(v, ".")
+	nums := make([]int, len(parts))
+	for i, p := range parts {
+		n, _ := strconv.Atoi(p)
+		nums[i] = n
+	}
+	return nums
+}
+
+func newerVersion(latest, current string) bool {
+	if current == "dev" {
+		return false
+	}
+	a, b := parseVersion(latest), parseVersion(current)
+	for i := 0; i < len(a) || i < len(b); i++ {
+		var x, y int
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return false
+}
+
+// latestRelease 返回最新 tag 与本平台 zip 的下载地址。仓库未公开时 GitHub 返回 404。
+func latestRelease() (tag, assetURL string, err error) {
+	client := &http.Client{Timeout: 15 * time.Second}
+	req, _ := http.NewRequest("GET", "https://api.github.com/repos/"+updateRepo+"/releases/latest", nil)
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("User-Agent", "video-template-studio/"+version)
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", "", fmt.Errorf("GitHub 返回 %s（仓库未公开时无法检查）", resp.Status)
+	}
+	var rel struct {
+		TagName string `json:"tag_name"`
+		Assets  []struct {
+			Name string `json:"name"`
+			URL  string `json:"browser_download_url"`
+		} `json:"assets"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
+		return "", "", err
+	}
+	want := fmt.Sprintf("video-template-studio-%s-%s-%s.zip", rel.TagName, runtime.GOOS, runtime.GOARCH)
+	for _, a := range rel.Assets {
+		if a.Name == want {
+			return rel.TagName, a.URL, nil
+		}
+	}
+	return rel.TagName, "", fmt.Errorf("最新版 %s 没有本平台（%s/%s）的包", rel.TagName, runtime.GOOS, runtime.GOARCH)
+}
+
+func selfUpdate() error {
+	latest, url, err := latestRelease()
+	if err != nil {
+		return err
+	}
+	if !newerVersion(latest, version) {
+		fmt.Printf("已是最新版本 %s\n", version)
+		return nil
+	}
+	fmt.Printf("发现新版本 %s（当前 %s），正在下载…\n", latest, version)
+	if err := downloadAndReplace(url); err != nil {
+		return err
+	}
+	fmt.Printf("已升级到 %s，重新启动即可使用新版\n", latest)
+	return nil
+}
+
+func downloadAndReplace(url string) error {
+	client := &http.Client{Timeout: 5 * time.Minute}
+	resp, err := client.Get(url)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("下载失败：%s", resp.Status)
+	}
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		return err
+	}
+	var binData []byte
+	for _, f := range zr.File {
+		if strings.HasPrefix(filepath.Base(f.Name), "video-template-studio") {
+			rc, err := f.Open()
+			if err != nil {
+				return err
+			}
+			binData, err = io.ReadAll(rc)
+			rc.Close()
+			if err != nil {
+				return err
+			}
+			break
+		}
+	}
+	if len(binData) == 0 {
+		return fmt.Errorf("升级包里没找到程序文件")
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		return err
+	}
+	tmp := exe + ".new"
+	if err := os.WriteFile(tmp, binData, 0o755); err != nil {
+		return err
+	}
+	old := exe + ".old"
+	_ = os.Remove(old)
+	if err := os.Rename(exe, old); err != nil { // Windows 下运行中的 exe 可以改名
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, exe); err != nil {
+		_ = os.Rename(old, exe)
+		return err
+	}
+	_ = os.Remove(old) // Windows 下旧文件可能删不掉，下次启动无碍
+	return nil
+}
+
+func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	latest, _, err := latestRelease()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"current": version, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"current": version, "latest": latest, "hasUpdate": newerVersion(latest, version),
+	})
+}
+
+func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	latest, url, err := latestRelease()
+	if err == nil && !newerVersion(latest, version) {
+		err = fmt.Errorf("已是最新版本")
+	}
+	if err == nil {
+		err = downloadAndReplace(url)
+	}
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "latest": latest})
+	if f, ok := w.(http.Flusher); ok {
+		f.Flush()
+	}
+	// 用新版重启自身（参数不变），旧进程退出
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		exe, err := os.Executable()
+		if err == nil {
+			cmd := exec.Command(exe, os.Args[1:]...)
+			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+			_ = cmd.Start()
+		}
+		os.Exit(0)
+	}()
 }
