@@ -23,24 +23,30 @@
   导出文件自动补齐总时长元数据
 - 预览/导出进度后台不冻结（切标签页也不会卡住）
 
-## 当前模板
+## 模板列表
 
-| 模板 | 图片 | 时长 | 画幅 |
+| 模板 | 图片数量 | 时长 | 画幅 |
 | --- | --- | --- | --- |
-| 2026 · 不负热爱 | 19 张（建议 1920×1080，最低 1280×720） | 默认 33.7 秒（每段转场时长可自定义、可禁用删除场景） | 1280×720 / 1920×1080 可选导出 |
+| 2026 · 不负热爱 | 19 张 | 默认 33.7 秒（可自定义） | 720P / 1080P |
 
 模板拆解见 [templates/sunset-2026/README.md](templates/sunset-2026/README.md)。
 
-## 快速开始（一键启动）
+## 快速开始
 
-下载/克隆仓库后：
+**Release 包启动（推荐）**：在 Releases 下载与自己系统对应的
+`video-template-studio-<版本号>-<系统>-<架构>.zip`，解压后双击里面的
+`video-template-studio`（Windows 为 `video-template-studio.exe`）即可，
+自动选空闲端口并打开浏览器。页面资源已嵌入二进制，不需要其它文件。
 
-- **Windows**：双击 `start.bat`
-- **macOS**：双击 `start.command`（首次可能需右键 → 打开）
-- **Linux**：`./start.sh`
+**Python 启动**：克隆仓库后用 Python 3 运行零依赖预览服务器：
 
-从 Release 下载的 zip 内含 `bin/` 预编译 Go 静态服务器（Windows/macOS/Linux，含 arm64），无需安装 Python，脚本自动选空闲端口并打开浏览器预览；`git clone` 的源码不含 bin，脚本回退 Python 3（`tools/serve.py`），或用 `go build serve.go` 自行编译。
-手动方式：`python3 tools/serve.py`（`--port` 指定端口，`--no-browser` 不开浏览器）。
+```bash
+python3 tools/serve.py            # 自动选空闲端口并打开浏览器
+python3 tools/serve.py --port 9000 --no-browser
+```
+
+也可以双击启动脚本（Windows `start.bat`、macOS `start.command`、Linux `./start.sh`），
+仓库内不含预编译二进制，脚本会回退到 Python 3。
 注意 ES module 需要 http 协议，不能用 `file://` 直接打开 `index.html`。
 
 ## 二进制文件使用说明
@@ -49,27 +55,27 @@ Release 按系统分别打包，不打全量包：下载与自己系统对应的
 `video-template-studio-<版本号>-<系统>-<架构>.zip`，解压得到单个二进制文件
 （页面资源已全部嵌入），双击即可启动，不需要其它文件。
 
-按系统选择：Windows 用 `windows-amd64.exe`；macOS Intel 用 `darwin-amd64`、Apple 芯片（M 系列）用 `darwin-arm64`；Linux 按架构选 `linux-amd64` / `linux-arm64`。
+按系统选择：Windows 用 `windows-amd64`；macOS Intel 用 `darwin-amd64`、Apple 芯片（M 系列）用 `darwin-arm64`；Linux 按架构选 `linux-amd64` / `linux-arm64`。
 
 直接运行：
 
 ```bash
 # macOS / Linux
-chmod +x bin/serve-*
-./bin/serve-darwin-arm64            # 自动选空闲端口并打开浏览器
-./bin/serve-linux-amd64 --port 9000 --no-browser
+chmod +x video-template-studio
+./video-template-studio              # 自动选空闲端口并打开浏览器
+./video-template-studio --port 9000 --no-browser
 ```
 
 ```bat
 :: Windows
-bin\serve-windows-amd64.exe
+video-template-studio.exe
 ```
 
 参数：`--port` 起始端口（默认 8000，被占用自动顺延），`--no-browser` 不自动打开浏览器。
 
 打不开时：
 
-- **macOS**：未签名程序会被 Gatekeeper 拦。启动脚本会自动清隔离标记；手动运行时先执行 `xattr -d com.apple.quarantine bin/serve-darwin-*`，或右键文件 → 打开。
+- **macOS**：未签名程序会被 Gatekeeper 拦。启动脚本会自动清隔离标记；手动运行时先执行 `xattr -d com.apple.quarantine video-template-studio`，或右键文件 → 打开。
 - **Windows**：SmartScreen 弹窗时点「更多信息 → 仍要运行」。
 - **Linux/macOS 提示权限不足**：先 `chmod +x` 给执行权限（单独下载的二进制默认没有）。
 
@@ -102,6 +108,7 @@ AGENTS.md                   给 AI Agent 的快速入口（地图/命令/红线�
 2. 复制 `templates/_example/` 为 `templates/<your-id>/`，写 `template.js`，
    资源放自己目录 `assets/`，在 `templates/registry.js` 注册一行。
 3. 跑全部自检并按规范验收清单实测后提交；新模板 PR 只含自己的目录 + 注册行。
+   若有公共代码修改（公用脚本、样式等），请单独提交 PR，维护者会重点审核公共部分。
 
 ## 技术栈与第三方库
 
@@ -120,7 +127,7 @@ AGENTS.md                   给 AI Agent 的快速入口（地图/命令/红线�
   `templates/sunset-2026/assets/defaults/CREDITS.md`，再分发时须保留署名。
 - 模板一封面图由模板自身渲染默认图 img01 的开场画面生成（1280×720），
   来源见 `templates/sunset-2026/assets/defaults/CREDITS.md` 第 01 项。
-- 仓库不带任何默认音乐（已删除，避免版权风险）；用户上传的音频只在本机处理，
+- 仓库不带任何默认音乐；用户上传的音频只在本机处理，
   其使用授权由用户自行负责。
 - 贡献新模板时，素材必须是可合法再分发的，并在模板目录内记录来源与许可证。
 
