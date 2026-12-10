@@ -586,11 +586,34 @@ $("exportBtn").addEventListener("click", async () => {
     const dl = $("resultDownload");
     const filename = `${app.template.id}-${w}x${h}.${extensionFor(mime)}`;
     dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+    const setDownloadStatus = (msg) => {
+      $("downloadStatus").textContent = msg;
+      $("exportLabel").textContent = msg;
+    };
+    $("downloadStatus").textContent = "";
+    $("resultOpen").onclick = () => {
+      const win = window.open(url, "_blank");
+      setDownloadStatus(win ? "已在新窗口打开成片，可在新窗口里保存。" : "新窗口被浏览器拦截，请长按/右键上方视频保存。");
+    };
     dl.onclick = async () => {
-      // 下载按钮不挂 blob 链接（内嵌 WebView/沙箱会静默拦截）：
-      // 优先系统保存对话框/分享，每次点击给反馈
+      // 下载按钮不挂 blob 链接。内嵌 iframe 里 showSaveFilePicker 会被跨源策略
+      // 拒绝（瞬间 AbortError 易误判为用户取消），故内嵌时跳过保存对话框：
+      // 触屏优先系统分享，桌面直接触发下载；状态写在按钮下方即时可见。
+      const embedded = window.self !== window.top;
+      const touch = window.matchMedia?.("(pointer: coarse)").matches;
+      setDownloadStatus("正在准备下载…");
       try {
-        if (window.showSaveFilePicker) {
+        const file = new File([blob], filename, { type: mime });
+        if (touch && navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] });
+            setDownloadStatus("已分享保存");
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") throw err;
+          }
+        }
+        if (!embedded && window.showSaveFilePicker) {
           try {
             const ext = extensionFor(mime);
             const handle = await showSaveFilePicker({
@@ -600,31 +623,28 @@ $("exportBtn").addEventListener("click", async () => {
             const writable = await handle.createWritable();
             await writable.write(blob);
             await writable.close();
-            $("exportLabel").textContent = "已保存";
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") throw err; // 用户取消不回退
-            // 内嵌页面拦截保存对话框等非取消错误：继续走分享/下载回退
-          }
-        }
-        const file = new File([blob], filename, { type: mime });
-        if (navigator.canShare?.({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file] });
-            $("exportLabel").textContent = "已分享保存";
+            setDownloadStatus("已保存");
             return;
           } catch (err) {
             if (err.name === "AbortError") throw err;
           }
         }
-        // 无保存对话框/分享的浏览器才临时生成 blob 链接触发下载，随即释放
+        if (!touch && navigator.canShare?.({ files: [file] })) {
+          try {
+            await navigator.share({ files: [file] });
+            setDownloadStatus("已分享保存");
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") throw err;
+          }
+        }
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob); a.download = filename;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        $("exportLabel").textContent = "已开始下载";
+        setDownloadStatus("已开始下载…如无下载，请点「在新窗口打开」保存。");
       } catch (err) {
-        $("exportLabel").textContent = err.name === "AbortError" ? "已取消保存" : `保存失败：${err.message}`;
+        setDownloadStatus(err.name === "AbortError" ? "已取消保存" : `保存失败：${err.message}，可点「在新窗口打开」保存。`);
       }
     };
     $("exportResult").hidden = false;
