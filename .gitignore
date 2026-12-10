@@ -3,3 +3,6 @@ node_modules/
 *.log
 .tmp/
 exports/
+
+# 预编译 serve 由 Release 工作流生成，不进仓库
+bin/

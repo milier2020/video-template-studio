@@ -39,7 +39,7 @@
 - **macOS**：双击 `start.command`（首次可能需右键 → 打开）
 - **Linux**：`./start.sh`
 
-脚本优先用 `bin/` 下预编译的 Go 静态服务器（Windows/macOS/Linux，含 arm64），无需安装 Python，自动选空闲端口并打开浏览器预览；预编译版不可用时回退 Python 3（`tools/serve.py`）。源码在 `tools/serve.go`，可用 `go build` 自行编译。
+从 Release 下载的 zip 内含 `bin/` 预编译 Go 静态服务器（Windows/macOS/Linux，含 arm64），无需安装 Python，脚本自动选空闲端口并打开浏览器预览；`git clone` 的源码不含 bin，脚本回退 Python 3（`tools/serve.py`），或用 `go build tools/serve.go` 自行编译。
 手动方式：`python3 tools/serve.py`（`--port` 指定端口，`--no-browser` 不开浏览器）。
 注意 ES module 需要 http 协议，不能用 `file://` 直接打开 `index.html`。
 
@@ -60,7 +60,7 @@ templates/
 vendor/                     本地第三方库：GSAP 3.15.1（动画）/ Three.js 0.160.0（3D）
 docs/TEMPLATE_GUIDE.md      模板开发规范
 tests/                      自检：node tests/template.test.mjs && node tests/vendor.test.mjs
-tools/serve.go / serve.py   一键启动用的预览服务器（Go 预编译版在 bin/）
+tools/serve.go / serve.py   一键启动用的预览服务器（预编译版随 Release zip 分发）
 AGENTS.md                   给 AI Agent 的快速入口（地图/命令/红线）
 ```
 
