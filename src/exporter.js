@@ -43,7 +43,13 @@ export async function exportVideo(opts) {
   const plan = await offlinePlan(opts);
   if (plan) {
     opts.onMode?.("offline");
-    return exportOffline({ ...opts, duration, plan });
+    try {
+      return await exportOffline({ ...opts, duration, plan });
+    } catch (err) {
+      if (err.name === "AbortError") throw err;
+      // 离线编码在个别浏览器报错/卡死时回退实时导出
+      opts.onMode?.("realtime");
+    }
   }
   opts.onMode?.("realtime");
   return exportRealtime({ ...opts, duration });

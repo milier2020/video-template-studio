@@ -584,9 +584,36 @@ $("exportBtn").addEventListener("click", async () => {
     const url = URL.createObjectURL(blob);
     $("resultVideo").src = url;
     const dl = $("resultDownload");
+    const filename = `${app.template.id}-${w}x${h}.${extensionFor(mime)}`;
     dl.href = url;
-    dl.download = `${app.template.id}-${w}x${h}.${extensionFor(mime)}`;
+    dl.download = filename;
     dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
+    dl.onclick = async (e) => {
+      // 内嵌 WebView/沙箱会静默拦截 blob 链接下载：优先系统保存对话框/分享，每次点击给反馈
+      e.preventDefault();
+      try {
+        if (window.showSaveFilePicker) {
+          const handle = await showSaveFilePicker({ suggestedName: filename });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          $("exportLabel").textContent = "已保存";
+          return;
+        }
+        const file = new File([blob], filename, { type: mime });
+        if (navigator.canShare?.({ files: [file] })) {
+          await navigator.share({ files: [file] });
+          $("exportLabel").textContent = "已分享保存";
+          return;
+        }
+        const a = document.createElement("a");
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        $("exportLabel").textContent = "已开始下载";
+      } catch (err) {
+        $("exportLabel").textContent = err.name === "AbortError" ? "已取消保存" : `保存失败：${err.message}`;
+      }
+    };
     $("exportResult").hidden = false;
     $("exportLabel").textContent = "合成完成";
   } catch (err) {
