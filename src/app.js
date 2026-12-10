@@ -586,16 +586,28 @@ $("exportCancel").addEventListener("click", () => app.exportAbort?.abort());
 selectTemplate(app.template.id);
 
 // ---------- 检查更新（仅二进制版有 /api/update 接口） ----------
-$("updateBtn")?.addEventListener("click", async () => {
+// 启动后自动检查一次：有新版时按钮高亮并弹窗提示，确认后下载替换并重启。
+async function checkUpdate(manual) {
   const btn = $("updateBtn");
+  if (!btn) return;
   btn.disabled = true;
   btn.textContent = "检查中…";
   try {
     const r = await fetch("/api/update/check", { headers: { "X-Update-Confirm": "1" } });
     if (!r.ok) throw new Error("no-api");
     const d = await r.json();
-    if (d.error) { alert(`检查更新失败：${d.error}`); return; }
-    if (!d.hasUpdate) { alert(`已是最新版本 ${d.current}`); return; }
+    if (d.error) {
+      if (manual) alert(`检查更新失败：${d.error}`);
+      btn.textContent = "检查更新";
+      return;
+    }
+    if (!d.hasUpdate) {
+      if (manual) alert(`已是最新版本 ${d.current}`);
+      btn.textContent = "检查更新";
+      return;
+    }
+    btn.classList.add("has-update");
+    btn.textContent = `有新版本 ${d.latest}，点击升级`;
     if (!confirm(`发现新版本 ${d.latest}（当前 ${d.current}），下载并升级？升级后程序会自动重启。`)) return;
     btn.textContent = "升级中…";
     const r2 = await fetch("/api/update/apply", { method: "POST", headers: { "X-Update-Confirm": "1" } });
@@ -604,9 +616,11 @@ $("updateBtn")?.addEventListener("click", async () => {
     alert(`已升级到 ${d2.latest}，程序重启中，页面即将刷新`);
     setTimeout(() => location.reload(), 2000);
   } catch {
-    alert("当前不是二进制版（或接口不可用），无法在线升级，请到 GitHub Release 下载新版");
+    if (manual) alert("当前不是二进制版（或接口不可用），无法在线升级，请到 GitHub Release 下载新版");
+    btn.textContent = "检查更新";
   } finally {
     btn.disabled = false;
-    btn.textContent = "检查更新";
   }
-});
+}
+$("updateBtn")?.addEventListener("click", () => checkUpdate(true));
+checkUpdate(false);
