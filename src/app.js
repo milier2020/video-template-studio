@@ -596,66 +596,24 @@ $("exportBtn").addEventListener("click", async () => {
       const win = window.open(url, "_blank");
       setDownloadStatus(win ? "已在新窗口打开成片，可在新窗口里保存。" : "新窗口被浏览器拦截，请长按/右键上方视频保存。");
     };
-    dl.onclick = async () => {
-      // 下载按钮不挂 blob 链接。内嵌 iframe 里 showSaveFilePicker 会被跨源策略
-      // 拒绝（瞬间 AbortError 易误判为用户取消），故内嵌时跳过保存对话框：
-      // 触屏优先系统分享，桌面直接触发下载；状态写在按钮下方即时可见。
-      const embedded = window.self !== window.top;
-      const touch = window.matchMedia?.("(pointer: coarse)").matches;
-      setDownloadStatus("正在准备下载…");
+    const shareBtn = $("resultShare");
+    const shareFile = new File([blob], filename, { type: mime });
+    shareBtn.hidden = !navigator.canShare?.({ files: [shareFile] });
+    shareBtn.onclick = async () => {
       try {
-        const file = new File([blob], filename, { type: mime });
-        if (touch && navigator.canShare?.({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file] });
-            setDownloadStatus("已分享保存");
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") throw err;
-          }
-        }
-        if (!embedded && window.showSaveFilePicker) {
-          try {
-            const ext = extensionFor(mime);
-            const handle = await showSaveFilePicker({
-              suggestedName: filename,
-              types: [{ description: "视频", accept: { [mime]: [`.${ext}`] } }],
-            });
-            const writable = await handle.createWritable();
-            await writable.write(blob);
-            await writable.close();
-            setDownloadStatus("已保存");
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") throw err;
-          }
-        }
-        if (!touch && navigator.canShare?.({ files: [file] })) {
-          try {
-            await navigator.share({ files: [file] });
-            setDownloadStatus("已分享保存");
-            return;
-          } catch (err) {
-            if (err.name === "AbortError") throw err;
-          }
-        }
-        if (embedded) {
-          // 内嵌沙箱会静默拦截 blob 下载且不报错：直接新窗口打开成片让用户保存，
-          // 至少有可见触发；新窗口也被拦截时再退到临时下载链接。
-          const win = window.open(url, "_blank");
-          if (win) {
-            setDownloadStatus("已在新窗口打开成片，请在新窗口里保存（右键/长按视频）。");
-            return;
-          }
-        }
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob); a.download = filename; a.target = "_blank"; a.rel = "noopener";
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-        setDownloadStatus("已开始下载…如无下载，请点「在新窗口打开」保存。");
+        await navigator.share({ files: [shareFile] });
+        setDownloadStatus("已分享保存");
       } catch (err) {
-        setDownloadStatus(err.name === "AbortError" ? "已取消保存" : `保存失败：${err.message}，可点「在新窗口打开」保存。`);
+        setDownloadStatus(err.name === "AbortError" ? "已取消分享" : `分享失败：${err.message}`);
       }
+    };
+    dl.onclick = () => {
+      // 同步直接触发带文件名的下载：先走分享/保存对话框等异步步骤会丢用户手势，
+      // 在内嵌沙箱里被挡住且无下文。分享/新窗口是旁边独立按钮。
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setDownloadStatus(`已触发下载：${filename}。如被浏览器拦截，可用「分享保存」或「在新窗口打开」。`);
     };
     $("exportResult").hidden = false;
     $("exportLabel").textContent = "合成完成";
