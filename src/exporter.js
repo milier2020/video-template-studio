@@ -1,6 +1,9 @@
-// 浏览器本地导出：Canvas captureStream + WebAudio 混音 → MediaRecorder。
-// 实时录制，耗时约等于模板时长；图片与音频不离开本机。
+// 浏览器本地导出：优先 WebCodecs 离线逐帧编码（不受切标签页影响），
+// 不支持时回退 Canvas captureStream + MediaRecorder 实时录制。
+// 图片与音频不离开本机。
 import { scheduleFrame } from "./frame-scheduler.js";
+import { Muxer as Mp4Muxer, ArrayBufferTarget as Mp4Target } from "../vendor/mp4-muxer/mp4-muxer.mjs";
+import { Muxer as WebmMuxer, ArrayBufferTarget as WebmTarget } from "../vendor/webm-muxer/webm-muxer.mjs";
 
 const MIME_CANDIDATES = [
   "video/mp4;codecs=avc1.640028,mp4a.40.2",
@@ -35,9 +38,150 @@ export function extensionFor(mime) {
  * @returns {Promise<{blob: Blob, mime: string}>}
  */
 export async function exportVideo(opts) {
-  const { canvas, template, state, audioBlob, audioMode, volume = 1, width, height, onProgress, signal } = opts;
-  const duration = opts.duration ?? template.durationFor?.(state) ?? template.duration;
+  const duration = opts.duration ?? opts.template.durationFor?.(opts.state) ?? opts.template.duration;
   if (!(duration > 0)) throw new Error("视频总时长为 0，至少启用一段场景再导出。");
+  const plan = await offlinePlan(opts);
+  if (plan) {
+    opts.onMode?.("offline");
+    return exportOffline({ ...opts, duration, plan });
+  }
+  opts.onMode?.("realtime");
+  return exportRealtime({ ...opts, duration });
+}
+
+// 离线方案按优先级：MP4(H.264+AAC) → WebM(VP9+Opus)；都不支持才回退实时
+async function offlinePlan({ audioBlob, width, height, template }) {
+  if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
+  if (audioBlob && typeof AudioEncoder === "undefined") return null;
+  const fps = template.fps || 30;
+  const plans = [
+    { kind: "mp4", mime: "video/mp4",
+      video: { codec: width >= 1920 ? "avc1.640028" : "avc1.64001f", width, height, bitrate: width >= 1920 ? 16_000_000 : 8_000_000, framerate: fps },
+      audio: { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192_000 } },
+    { kind: "webm", mime: "video/webm",
+      video: { codec: "vp09.00.10.08", width, height, bitrate: width >= 1920 ? 16_000_000 : 8_000_000, framerate: fps },
+      audio: { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 192_000 } },
+  ];
+  for (const plan of plans) {
+    try {
+      if (!(await VideoEncoder.isConfigSupported(plan.video)).supported) continue;
+      if (audioBlob && !(await AudioEncoder.isConfigSupported(plan.audio)).supported) continue;
+      return plan;
+    } catch { /* 试下一个 */ }
+  }
+  return null;
+}
+
+// MessageChannel 让出主线程：隐藏标签页里 setTimeout 会被节流到 1s，MessageChannel 不会
+const yieldTask = () => new Promise((r) => {
+  const ch = new MessageChannel();
+  ch.port1.onmessage = () => r();
+  ch.port2.postMessage(0);
+});
+
+async function exportOffline(opts) {
+  const { canvas, template, state, audioBlob, audioMode, volume = 1, width, height, duration, onProgress, signal, plan } = opts;
+  const fps = template.fps || 30;
+  const totalFrames = Math.max(1, Math.round(duration * fps));
+  const prevW = canvas.width, prevH = canvas.height;
+  canvas.width = width; canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  let videoEncoder, audioEncoder;
+  try {
+    const muxer = plan.kind === "mp4"
+      ? new Mp4Muxer({
+          target: new Mp4Target(),
+          video: { codec: "avc", width, height },
+          ...(audioBlob ? { audio: { codec: "aac", sampleRate: 48000, numberOfChannels: 2 } } : {}),
+          fastStart: "in-memory",
+          firstTimestampBehavior: "offset",
+        })
+      : new WebmMuxer({
+          target: new WebmTarget(),
+          video: { codec: "V_VP9", width, height, frameRate: fps },
+          ...(audioBlob ? { audio: { codec: "A_OPUS", sampleRate: 48000, numberOfChannels: 2 } } : {}),
+          firstTimestampBehavior: "offset",
+        });
+    let encErr = null;
+    videoEncoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (e) => { encErr = e; },
+    });
+    videoEncoder.configure(plan.video);
+    if (audioBlob) {
+      audioEncoder = new AudioEncoder({
+        output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+        error: (e) => { encErr = e; },
+      });
+      audioEncoder.configure(plan.audio);
+      const rendered = await renderAudioOffline(audioBlob, audioMode, volume, duration, signal);
+      encodeAudio(audioEncoder, rendered);
+    }
+    for (let i = 0; i < totalFrames; i++) {
+      if (signal?.aborted) throw new DOMException("已取消导出", "AbortError");
+      if (encErr) throw encErr;
+      template.render(ctx, Math.min(i / fps, duration), state, width, height);
+      const frame = new VideoFrame(canvas, {
+        timestamp: Math.round(i * 1e6 / fps),
+        duration: Math.round(1e6 / fps),
+      });
+      videoEncoder.encode(frame, { keyFrame: i % (fps * 2) === 0 });
+      frame.close();
+      onProgress?.((i + 1) / totalFrames);
+      while (videoEncoder.encodeQueueSize > 8) await yieldTask();
+      if (i % 4 === 3) await yieldTask();
+    }
+    await videoEncoder.flush();
+    if (audioEncoder) await audioEncoder.flush();
+    if (encErr) throw encErr;
+    muxer.finalize();
+    return { blob: new Blob([muxer.target.buffer], { type: plan.mime }), mime: plan.mime };
+  } finally {
+    try { videoEncoder?.close(); } catch {}
+    try { audioEncoder?.close(); } catch {}
+    canvas.width = prevW; canvas.height = prevH;
+  }
+}
+
+async function renderAudioOffline(audioBlob, audioMode, volume, duration, signal) {
+  const probe = new OfflineAudioContext(2, 48000, 48000);
+  const buf = await probe.decodeAudioData(await audioBlob.arrayBuffer());
+  if (signal?.aborted) throw new DOMException("已取消导出", "AbortError");
+  const off = new OfflineAudioContext(2, Math.ceil(duration * 48000), 48000);
+  const source = off.createBufferSource();
+  source.buffer = buf;
+  source.loop = audioMode === "loop" && buf.duration < duration;
+  const gain = off.createGain();
+  gain.gain.value = volume;
+  const fadeStart = Math.max(0, duration - 0.5);
+  gain.gain.setValueAtTime(volume, fadeStart);
+  gain.gain.linearRampToValueAtTime(0, duration);
+  const comp = off.createDynamicsCompressor();
+  comp.threshold.value = -3; comp.ratio.value = 12;
+  source.connect(gain).connect(comp).connect(off.destination);
+  source.start();
+  return off.startRendering();
+}
+
+function encodeAudio(encoder, buffer) {
+  const sr = buffer.sampleRate, total = buffer.length, chunkFrames = 1024;
+  const left = buffer.getChannelData(0), right = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : left;
+  for (let off = 0; off < total; off += chunkFrames) {
+    const n = Math.min(chunkFrames, total - off);
+    const data = new Float32Array(n * 2);
+    data.set(left.subarray(off, off + n), 0);
+    data.set(right.subarray(off, off + n), n);
+    const ad = new AudioData({
+      format: "f32-planar", sampleRate: sr, numberOfFrames: n, numberOfChannels: 2,
+      timestamp: Math.round(off * 1e6 / sr), data,
+    });
+    encoder.encode(ad);
+    ad.close();
+  }
+}
+
+async function exportRealtime(opts) {
+  const { canvas, template, state, audioBlob, audioMode, volume = 1, width, height, duration, onProgress, signal } = opts;
   const mime = pickMimeType(!!audioBlob); // 无音频时导出无音轨视频
   if (!mime) throw new Error("当前浏览器不支持 MediaRecorder 导出，请换 Chrome / Edge / Safari 再试。");
   if (!canvas.captureStream) throw new Error("当前浏览器不支持 Canvas 录制，请换 Chrome / Edge / Safari 再试。");

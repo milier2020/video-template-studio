@@ -557,7 +557,7 @@ $("exportBtn").addEventListener("click", async () => {
   $("exportResult").hidden = true;
   // 先重置进度条：不重置的话解码音频期间会停在上次的百分比，看起来像卡住
   $("exportBar").style.width = "0%";
-  $("exportLabel").textContent = "正在准备音频，约需 " + totalDuration().toFixed(0) + " 秒…";
+  $("exportLabel").textContent = "正在准备…";
   try {
     const { blob, mime } = await exportVideo({
       canvas,
@@ -570,9 +570,14 @@ $("exportBtn").addEventListener("click", async () => {
       width: w,
       height: h,
       signal: app.exportAbort.signal,
+      onMode: (mode) => {
+        app.exportMode = mode;
+        if (mode === "realtime")
+          $("exportLabel").textContent = "实时导出中，请勿操作浏览器或切换标签页…";
+      },
       onProgress: (p) => {
         $("exportBar").style.width = `${Math.round(p * 100)}%`;
-        $("exportLabel").textContent = `正在合成 ${Math.round(p * 100)}%`;
+        $("exportLabel").textContent = `正在合成 ${Math.round(p * 100)}%` + (app.exportMode === "realtime" ? "（实时导出，请勿操作浏览器）" : "");
         $("seek").value = String(p * totalDuration());
       },
     });

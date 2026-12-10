@@ -1,7 +1,7 @@
 # AGENTS.md — 给 AI Agent 的快速入口
 
 视频合成工具：选模板 → 导入图片 → 上传音频（可选）→ 预览 → 浏览器本地导出成片。
-纯静态站点（原生 ES module + Canvas + MediaRecorder），无构建步骤、无框架、零运行时依赖。
+纯静态站点（原生 ES module + Canvas + WebCodecs/MediaRecorder），无构建步骤、无框架、零运行时依赖。
 本项目是开源项目（MIT，见 LICENSE），欢迎贡献模板与公共代码；提交内容会被公开再分发，版权要求见红线。
 把本文件连同仓库发给任何 Muse / AI Agent，即可快速开始工作。
 
@@ -19,7 +19,7 @@ index.html                  页面骨架（顶栏/模板条/预览导出/设置�
 src/                        核心代码（与具体模板无关，改动需谨慎）
   app.js                    UI 逻辑：模板选择、槽位导入、音频/文字、段时长与开关、预览、导出入口
   renderer.js               通用渲染工具：clamp01/lerp/seg/缓动、drawCover/drawSlot/drawSlotFull、占位画面
-  exporter.js               Canvas + WebAudio 本地导出（MediaRecorder）+ MP4/WebM 时长元数据补齐
+  exporter.js               本地导出：WebCodecs 离线逐帧（MP4/WebM）优先，不支持回退 MediaRecorder 实时录制（页面提示勿操作浏览器）
   frame-scheduler.js        帧调度：rAF 与定时器竞速，页面切后台进度不冻结
   styles/app.css            全部样式
 templates/
