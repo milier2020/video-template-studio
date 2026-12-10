@@ -585,12 +585,10 @@ $("exportBtn").addEventListener("click", async () => {
     $("resultVideo").src = url;
     const dl = $("resultDownload");
     const filename = `${app.template.id}-${w}x${h}.${extensionFor(mime)}`;
-    dl.href = url;
-    dl.download = filename;
     dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
-    dl.onclick = async (e) => {
-      // 内嵌 WebView/沙箱会静默拦截 blob 链接下载：优先系统保存对话框/分享，每次点击给反馈
-      e.preventDefault();
+    dl.onclick = async () => {
+      // 下载按钮不挂 blob 链接（内嵌 WebView/沙箱会静默拦截）：
+      // 优先系统保存对话框/分享，每次点击给反馈
       try {
         if (window.showSaveFilePicker) {
           const handle = await showSaveFilePicker({ suggestedName: filename });
@@ -606,9 +604,11 @@ $("exportBtn").addEventListener("click", async () => {
           $("exportLabel").textContent = "已分享保存";
           return;
         }
+        // 无保存对话框/分享的浏览器才临时生成 blob 链接触发下载，随即释放
         const a = document.createElement("a");
-        a.href = url; a.download = filename;
+        a.href = URL.createObjectURL(blob); a.download = filename;
         document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
         $("exportLabel").textContent = "已开始下载";
       } catch (err) {
         $("exportLabel").textContent = err.name === "AbortError" ? "已取消保存" : `保存失败：${err.message}`;
