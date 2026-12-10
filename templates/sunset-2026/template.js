@@ -283,9 +283,10 @@ function drawCurl(ctx, t, state, W, H, index, start, fromLeft, isLast) {
   const age = t - start;
   if (age < 0) return;
   const R = curlRadius(age, W, isLast);
-  const cx = fromLeft ? -0.10 * W : 1.10 * W;
-  const cy = fromLeft ? H * 0.62 : H * 0.38;
-  // 原片圆弧沿右上—左下方向斜置（约 -22°），用倾斜椭圆而非正圆
+  // 圆心移到左下/右上角外侧，弧边沿对角线斜向推进（约 35°）：
+  // 奇数张从左下向右上卷，偶数张从右上向左下卷
+  const cx = fromLeft ? -0.12 * W : 1.12 * W;
+  const cy = fromLeft ? 1.12 * H : -0.12 * H;
   const tilt = -0.38;
   const arcPath = (r) => ctx.ellipse(cx, cy, r, r * 0.86, tilt, 0, Math.PI * 2);
   // 弧边外侧投影（落在旧图上）
