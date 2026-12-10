@@ -603,7 +603,7 @@ $("exportBtn").addEventListener("click", async () => {
       dl.download = filename;
       dl.onclick = null;
       dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB）`;
-      setDownloadStatus("若点击下载无反应，请用下方「在新窗口打开」保存。");
+      setDownloadStatus("手机请点「分享保存到相册/文件」；电脑若下载无反应，用下方「在新窗口打开」右键保存。");
     } else {
       dl.download = filename;
       dl.removeAttribute("target");
@@ -614,7 +614,11 @@ $("exportBtn").addEventListener("click", async () => {
     openLink.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
     const shareBtn = $("resultShare");
     const shareFile = new File([blob], filename, { type: mime });
-    shareBtn.hidden = !navigator.canShare?.({ files: [shareFile] });
+    // 手机上分享保存是主要保存方式：触屏设备始终显示（内嵌沙箱里 canShare 可能误报 false，
+    // 点击时再实际调用 navigator.share，失败把原因显示出来）
+    const touch = matchMedia("(pointer: coarse)").matches;
+    shareBtn.hidden = !(touch || navigator.canShare?.({ files: [shareFile] }));
+    if (touch) shareBtn.textContent = "分享保存到相册/文件";
     shareBtn.onclick = async () => {
       try {
         await navigator.share({ files: [shareFile] });
