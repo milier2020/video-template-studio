@@ -57,10 +57,10 @@
           </label>
           <fieldset class="field field-inline export-method">
             <legend>导出方式</legend>
-            <label><input type="radio" name="exportMethod" value="offline" checked /> 离线逐帧</label>
-            <span class="panel-note">逐帧编码，不受切标签页影响；速度取决于设备性能，不一定更快，不支持时自动回退实时。</span>
-            <label><input type="radio" name="exportMethod" value="realtime" /> 实时录制</label>
-            <span class="panel-note">按视频时长实时录制，导出时请勿操作浏览器或切换标签页。</span>
+            <div class="export-method-options">
+              <label><input type="radio" name="exportMethod" value="offline" checked /> 离线逐帧</label>
+              <label><input type="radio" name="exportMethod" value="realtime" /> 实时录制</label>
+            </div>
           </fieldset>
           <button id="exportBtn" class="btn btn-primary" type="button">合成并导出视频</button>
           <button id="exportCancel" class="btn btn-ghost" type="button" hidden>取消</button>
@@ -77,7 +77,7 @@
           <span id="downloadStatus" class="panel-note" role="status"></span>
           <span id="sandboxNotice" class="sandbox-notice" hidden>⚠ 由于沙箱限制，无法直接下载，请右键上方视频窗口保存视频（手机长按）。本地离线版本无此问题，可直接下载。</span>
         </div>
-        <p class="stage-note">导出在浏览器本地合成，图片和音频不会上传到任何服务器。未导入的槽位会用占位画面代替，可先预览效果再逐张替换。</p>
+        <p class="stage-note">离线逐帧不受切标签页影响，不支持时自动回退实时；实时导出请勿操作浏览器。图片和音频只在本地合成，不上传服务器。</p>
       </div>
     </section>
     <section class="controls" aria-label="合成设置">
