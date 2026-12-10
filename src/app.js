@@ -153,10 +153,10 @@ function renderSlots() {
   const wrap = $("slotList");
   wrap.innerHTML = "";
   const groups = [...new Set(app.template.slots.map((s) => s.group))];
-  for (const group of groups) {
+  groups.forEach((group, gi) => {
     const title = document.createElement("h3");
     title.className = "slot-group-title";
-    title.textContent = group;
+    title.textContent = `3.${gi + 1} ${group}`; // 子场景从属编号，与主步骤区分
     wrap.appendChild(title);
     const grid = document.createElement("div");
     grid.className = "slot-grid";
@@ -164,7 +164,7 @@ function renderSlots() {
       grid.appendChild(slotCard(slot));
     }
     wrap.appendChild(grid);
-  }
+  });
   updateSlotSummary();
 }
 
