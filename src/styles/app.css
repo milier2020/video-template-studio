@@ -187,7 +187,7 @@ body {
 .template-strip h2 { margin: 0 0 8px; font-size: 16px; }
 .template-list { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
 .template-card-wrap { flex: 0 0 min(260px, 88vw); min-width: 0; scroll-snap-align: start; display: grid; gap: 6px; }
-.template-card { width: 100%; }
+.template-card { width: 100%; height: 100%; }
 .template-card {
   display: flex;
   flex-direction: column;
