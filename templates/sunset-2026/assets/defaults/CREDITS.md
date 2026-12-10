@@ -1,6 +1,6 @@
 # 默认图来源（Wikimedia Commons，均裁切为 1920×1080）
 
-模板封面 `../cover.jpg`（1600×1200）与首帧预览图 `../poster.jpg`（1920×1080）
+模板封面 `../cover.jpg`（1920×1080）与首帧预览图 `../poster.jpg`（1920×1080）
 由默认图 img08、img13、img10、img19 四联拼合生成，来源与许可即下方第 08、13、10、19 项。
 
 01. Highway 13 smoky sunset.jpg — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Highway_13_smoky_sunset.jpg
