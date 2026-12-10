@@ -43,6 +43,37 @@
 手动方式：`python3 tools/serve.py`（`--port` 指定端口，`--no-browser` 不开浏览器）。
 注意 ES module 需要 http 协议，不能用 `file://` 直接打开 `index.html`。
 
+## 二进制文件使用说明
+
+Release 提供两种下载：
+
+- **完整包（推荐）**：`video-template-studio-<版本号>.zip`，内含全部页面文件和 `bin/` 下各平台预编译服务器，解压后双击启动脚本即可。
+- **单独二进制**：`video-template-studio-serve-<版本号>-<系统>-<架构>`，只是预览服务器本身，需放在项目目录里运行（它服务当前目录的页面文件），单独下载不能替代完整包。
+
+按系统选择：Windows 用 `windows-amd64.exe`；macOS Intel 用 `darwin-amd64`、Apple 芯片（M 系列）用 `darwin-arm64`；Linux 按架构选 `linux-amd64` / `linux-arm64`。
+
+直接运行（在项目目录里）：
+
+```bash
+# macOS / Linux
+chmod +x bin/serve-*
+./bin/serve-darwin-arm64            # 自动选空闲端口并打开浏览器
+./bin/serve-linux-amd64 --port 9000 --no-browser
+```
+
+```bat
+:: Windows
+bin\serve-windows-amd64.exe
+```
+
+参数：`--port` 起始端口（默认 8000，被占用自动顺延），`--no-browser` 不自动打开浏览器。
+
+打不开时：
+
+- **macOS**：未签名程序会被 Gatekeeper 拦。启动脚本会自动清隔离标记；手动运行时先执行 `xattr -d com.apple.quarantine bin/serve-darwin-*`，或右键文件 → 打开。
+- **Windows**：SmartScreen 弹窗时点「更多信息 → 仍要运行」。
+- **Linux/macOS 提示权限不足**：先 `chmod +x` 给执行权限（单独下载的二进制默认没有）。
+
 使用流程：选择模板 → 逐张或批量导入图片 → 按需上传音频/改文字/调转场时长 →
 预览播放确认 → 点「合成并导出视频」（本地实时录制，耗时约等于视频时长）。
 
