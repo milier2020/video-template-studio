@@ -1,5 +1,5 @@
 // 一键启动本地预览：页面资源全部嵌入二进制，单个文件双击即可运行。
-// 用法：serve [--port 8000] [--no-browser]
+// 用法：serve [--port 18000] [--no-browser]
 // 预编译版随 Release 分发（Windows/macOS/Linux），无需安装 Python 或 Go。
 package main
 
@@ -62,7 +62,7 @@ func openBrowser(url string) {
 }
 
 func main() {
-	port := flag.Int("port", 8000, "起始端口（被占用时自动顺延）")
+	port := flag.Int("port", 18000, "起始端口（被占用时自动顺延）")
 	noBrowser := flag.Bool("no-browser", false, "不自动打开浏览器")
 	doUpdate := flag.Bool("update", false, "检查 GitHub 最新版本，有新版则下载替换自身后退出")
 	showVersion := flag.Bool("version", false, "显示版本号")

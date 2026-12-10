@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """一键启动本地预览：零依赖静态服务器，自动选空闲端口并打开浏览器。
 
-用法：python3 tools/serve.py [--port 8000] [--no-browser]
+用法：python3 tools/serve.py [--port 18000] [--no-browser]
 Windows/macOS/Linux 通用；start.bat / start.command / start.sh 都调用它。
 """
 import argparse
@@ -24,12 +24,12 @@ def free_port(start: int) -> int:
                 return port
             except OSError:
                 continue
-    raise SystemExit("8000 起 100 个端口都被占用，请用 --port 指定其它端口")
+    raise SystemExit("18000 起 100 个端口都被占用，请用 --port 指定其它端口")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="视频合成工具本地预览服务器")
-    ap.add_argument("--port", type=int, default=8000, help="起始端口（被占用时自动顺延）")
+    ap.add_argument("--port", type=int, default=18000, help="起始端口（被占用时自动顺延）")
     ap.add_argument("--no-browser", action="store_true", help="不自动打开浏览器")
     args = ap.parse_args()
 
