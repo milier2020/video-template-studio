@@ -23,7 +23,7 @@ export const sunset2026 = {
   id: "sunset-2026",
   name: "2026 · 不负热爱",
   description:
-    "四分屏开场 + 箭头带 + 交替卷页 + 竖片闪入 + 结尾全幅，落日氛围感相册片。",
+    "把这一年的落日与远方，剪成一支会发光的短片：四分屏开场、箭头带与卷页层层推进，19 张照片，33 秒，不负热爱。",
   cover: "templates/sunset-2026/assets/cover.jpg",
   width: 1280,
   height: 720,
