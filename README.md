@@ -8,7 +8,7 @@
 
 全部在浏览器本地完成，图片和音频不上传任何服务器。
 
-**[👉 在线体验](https://muse.ai/s/video-template-studio-xqxs6xxs6ub2ky/UEYImbZMDNmYfBZm7jFk-kuWWLSEcN1-gUOjaLeouc0)**
+**[👉 在线体验](https://milier2020.github.io/video-template-studio/)**
 
 
 </div>
