@@ -469,11 +469,19 @@ body {
 /* 左右分别滑动：宽屏时左右列各自独立滚动，但页面本身仍可下滑，
    不锁 body 高度（内嵌 iframe 里 100dvh 与可见高度不一致会把页面卡死） */
 @media (min-width: 761px) {
+  /* 右侧圆角框吸顶固定，内容在框内滚动 */
   .controls {
+    position: sticky;
+    top: 16px;
     height: var(--stage-h, calc(100dvh - 32px));
     overflow-y: auto;
     scrollbar-width: thin;
+    border-radius: 28px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 16px;
   }
+  .controls > .panel { background: transparent; border: 0; border-radius: 0; padding: 0; }
   /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半；
      预览按视口高封顶，左侧列一屏内完整显示 */
   .stage { position: sticky; top: 16px; }
