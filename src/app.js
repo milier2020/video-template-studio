@@ -636,6 +636,17 @@ $("exportBtn").addEventListener("click", async () => {
 
 $("exportCancel").addEventListener("click", () => app.exportAbort?.abort());
 
+// 滚动条滚动时才显示：滚动容器加 .scrolling，停滚 800ms 后移除
+for (const el of [document.querySelector(".stage"), document.querySelector(".controls")]) {
+  if (!el) continue;
+  let timer;
+  el.addEventListener("scroll", () => {
+    el.classList.add("scrolling");
+    clearTimeout(timer);
+    timer = setTimeout(() => el.classList.remove("scrolling"), 800);
+  }, { passive: true });
+}
+
 // ---------- 初始化 ----------
 selectTemplate(app.template.id);
 

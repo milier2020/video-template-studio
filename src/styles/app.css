@@ -476,3 +476,12 @@ body {
   .stage { position: sticky; top: 16px; padding-right: 4px; }
   .controls { padding-right: 4px; }
 }
+
+/* 滚动条平时隐藏，滚动时才显示（JS 给滚动容器加 .scrolling），悬停也显示 */
+.stage, .controls { scrollbar-color: transparent transparent; }
+.stage::-webkit-scrollbar, .controls::-webkit-scrollbar { width: 8px; }
+.stage::-webkit-scrollbar-thumb, .controls::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
+.stage.scrolling, .controls.scrolling,
+.stage:hover, .controls:hover { scrollbar-color: var(--border) transparent; }
+.stage.scrolling::-webkit-scrollbar-thumb, .controls.scrolling::-webkit-scrollbar-thumb,
+.stage:hover::-webkit-scrollbar-thumb, .controls:hover::-webkit-scrollbar-thumb { background: var(--border); }
