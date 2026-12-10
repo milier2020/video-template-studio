@@ -591,18 +591,31 @@ $("exportBtn").addEventListener("click", async () => {
       // 优先系统保存对话框/分享，每次点击给反馈
       try {
         if (window.showSaveFilePicker) {
-          const handle = await showSaveFilePicker({ suggestedName: filename });
-          const writable = await handle.createWritable();
-          await writable.write(blob);
-          await writable.close();
-          $("exportLabel").textContent = "已保存";
-          return;
+          try {
+            const ext = extensionFor(mime);
+            const handle = await showSaveFilePicker({
+              suggestedName: filename,
+              types: [{ description: "视频", accept: { [mime]: [`.${ext}`] } }],
+            });
+            const writable = await handle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            $("exportLabel").textContent = "已保存";
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") throw err; // 用户取消不回退
+            // 内嵌页面拦截保存对话框等非取消错误：继续走分享/下载回退
+          }
         }
         const file = new File([blob], filename, { type: mime });
         if (navigator.canShare?.({ files: [file] })) {
-          await navigator.share({ files: [file] });
-          $("exportLabel").textContent = "已分享保存";
-          return;
+          try {
+            await navigator.share({ files: [file] });
+            $("exportLabel").textContent = "已分享保存";
+            return;
+          } catch (err) {
+            if (err.name === "AbortError") throw err;
+          }
         }
         // 无保存对话框/分享的浏览器才临时生成 blob 链接触发下载，随即释放
         const a = document.createElement("a");
