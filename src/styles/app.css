@@ -474,8 +474,10 @@ body {
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半 */
+  /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半；
+     预览按视口高封顶，左侧列一屏内完整显示 */
   .stage { position: sticky; top: 16px; }
+  .preview-wrap { max-width: calc((100dvh - 360px) * 16 / 9); margin-inline: auto; }
   .controls { padding-right: 4px; }
 }
 
