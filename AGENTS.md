@@ -77,6 +77,8 @@ node tests/vendor.test.mjs     # GSAP/Three 加载与示例模板冒烟
   （如 `feat(template): 新增 xxx 模板`、`fix(export): …`、`docs: …`、`refactor: …`）。
 - 提交前跑 `node tests/template.test.mjs && node tests/vendor.test.mjs`，并启动预览实测关键路径
   （页面加载无 404、预览播放、导出入口可用）。
+- 新模板 `author` 可留占位：PR 合并后工作流自动按 PR 作者填写（名=提交者用户名，
+  链接=其 fork 仓库，同仓分支 PR 用作者主页），自己写好的不覆盖。
 - 新模板 PR 以自己的 `templates/<id>/` 目录与 `templates/registry.js` 注册行为主；
   允许同时提交公用脚本、样式等公共代码，但请拆成独立 commit 并在 PR 说明里单独列出，
   维护者重点审核公共部分（兼容性、现有功能不回退、UI 数值规范）。

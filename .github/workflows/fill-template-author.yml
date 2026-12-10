@@ -1,0 +1,54 @@
+name: Fill template author
+
+# PR 合并后，把新模板里占位的 author 自动填成 PR 作者：
+# 作者名 = PR 提交者 GitHub 用户名；链接 = 其 fork 仓库（同仓分支 PR 则用作者主页）。
+# 贡献者自己写好的 author 不会被覆盖。
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  fill-author:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+
+      - name: 按 PR 作者填写模板 author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO_URL: ${{ github.event.pull_request.head.repo.html_url }}
+          HEAD_IS_FORK: ${{ github.event.pull_request.head.repo.fork }}
+        run: |
+          if [ "$HEAD_IS_FORK" = "true" ] && [ -n "$HEAD_REPO_URL" ]; then
+            author_url="$HEAD_REPO_URL"
+          else
+            author_url="https://github.com/$PR_AUTHOR"
+          fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
+            --jq '.[].filename' | grep -E '^templates/[^/]+/template\.js$' | grep -v '^templates/_example/' || true)
+          if [ -z "$files" ]; then
+            echo "PR 未改动模板文件，跳过"
+            exit 0
+          fi
+          echo "$files" | xargs python3 tools/fill-template-author.py "$PR_AUTHOR" "$author_url"
+
+      - name: 有变更则提交回主分支
+        run: |
+          if git diff --quiet; then
+            echo "author 无需填写"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add templates/
+          git commit -m "chore(template): 按 PR #${{ github.event.pull_request.number }} 自动填写作者"
+          git push
