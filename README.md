@@ -75,6 +75,8 @@ python3 tools/serve.py --port 9000 --no-browser
 
 - **macOS**：未签名程序会被 Gatekeeper 拦。右键文件 → 打开，
   或先执行 `xattr -d com.apple.quarantine video-template-studio`。
+  只有首次浏览器下载需要这一步；之后用程序内「检查更新」自升级，
+  新版由程序自己下载、不带隔离标记，不用再清。
 - **Windows**：SmartScreen 弹窗时点「更多信息 → 仍要运行」。
 - **Linux / macOS 权限不足**：先 `chmod +x video-template-studio` 给执行权限。
 
