@@ -340,7 +340,7 @@ body {
 .transport input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 0; }
 .time-label { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .export-row {
-  display: flex; align-items: end; gap: 16px; flex-wrap: wrap;
+  display: flex; align-items: start; gap: 16px; flex-wrap: wrap;
   margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
 }
 .export-row .field { min-width: 170px; }
@@ -351,7 +351,7 @@ body {
 .export-method legend { display: block; height: 18px; line-height: 18px; margin-bottom: 6px; }
 .export-method-options label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
 .export-method input { width: auto; padding: 0; accent-color: var(--accent); }
-.export-row > .btn { margin-left: auto; }
+.export-row > .btn { margin-left: auto; margin-top: 24px; }
 .progress {
   margin-top: 14px;
   background: var(--panel-2);
