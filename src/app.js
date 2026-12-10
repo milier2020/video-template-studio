@@ -699,3 +699,11 @@ async function checkUpdate(manual) {
 }
 $("updateBtn")?.addEventListener("click", () => checkUpdate(true));
 checkUpdate(false);
+
+// 右侧高度与左侧一致：左侧内容变大时右侧同步调整（仅宽屏双列生效）
+const stageEl = document.querySelector(".stage");
+if (stageEl && "ResizeObserver" in window) {
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty("--stage-h", `${stageEl.offsetHeight}px`);
+  }).observe(stageEl);
+}

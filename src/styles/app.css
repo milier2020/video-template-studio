@@ -470,7 +470,7 @@ body {
    不锁 body 高度（内嵌 iframe 里 100dvh 与可见高度不一致会把页面卡死） */
 @media (min-width: 761px) {
   .controls {
-    max-height: calc(100dvh - 32px);
+    height: var(--stage-h, calc(100dvh - 32px));
     overflow-y: auto;
     scrollbar-width: thin;
   }
