@@ -25,7 +25,6 @@
 /* 单层页面滚动：预留滚动条槽位避免内容横跳；页面级不做 overscroll 链式传递 */
 html {
   scrollbar-gutter: stable;
-  overscroll-behavior-y: none;
 }
 
 body {
@@ -186,7 +185,6 @@ body {
 /* 模板卡片 */
 .template-strip { padding-top: 8px; }
 .template-strip h2 { margin: 0 0 8px; font-size: 16px; }
-.template-list { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: thin; overscroll-behavior-x: contain; }
 .template-card-wrap { flex: 0 0 min(360px, 88vw); scroll-snap-align: start; display: grid; gap: 6px; }
 .template-card { width: 100%; }
 .template-card {
@@ -473,7 +471,6 @@ body {
   .stage, .controls {
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-width: thin;
   }
   .stage { position: sticky; top: 16px; padding-right: 4px; }
