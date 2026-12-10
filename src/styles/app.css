@@ -428,7 +428,6 @@ body {
 
 /* 导出结果出现后左侧列变高：取消 sticky，避免结果视频/下载按钮被粘住够不着，
    改为随页面单层滚动自然露出 */
-.stage:has(#exportResult:not([hidden])) { position: static; }
 
 /* 矮屏紧凑布局（全屏约 945px 高）：适度收紧顶栏/模板区/左侧控件间距，
    预览高度按视口封顶，让左侧列（替换进度+预览+导出按钮）一屏内完整显示。
@@ -486,7 +485,7 @@ body {
   .layout { padding-bottom: 16px; }
   /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半；
      预览按视口高封顶，左侧列一屏内完整显示 */
-  .stage { position: sticky; top: 16px; }
+  .stage { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; }
   .preview-wrap { max-width: calc((100dvh - 470px) * 16 / 9); margin-inline: auto; }
   .controls { padding-right: 4px; }
 }
