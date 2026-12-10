@@ -4,6 +4,21 @@ import { exportVideo, extensionFor } from "./exporter.js";
 import { scheduleFrame } from "./frame-scheduler.js";
 
 const $ = (id) => document.getElementById(id);
+// 下载中转页模式（?dl=1）：内嵌沙箱无 allow-downloads 时，由顶层新标签页接收成片并自动下载
+if (new URLSearchParams(location.search).has("dl")) {
+  document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>正在准备下载…</p>";
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.type !== "vts-download" || !d.blob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(d.blob);
+    a.download = d.filename || "video.mp4";
+    document.body.appendChild(a); a.click(); a.remove();
+    document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>已开始下载，可关闭此页。</p>";
+  });
+  window.opener?.postMessage({ type: "vts-dl-ready" }, "*");
+  throw new Error("dl-mode");
+}
 const canvas = $("preview");
 const ctx = canvas.getContext("2d");
 const audioEl = $("audioEl");
@@ -596,12 +611,24 @@ $("exportBtn").addEventListener("click", async () => {
     // 用户直接点挂好 href/download 的链接才走浏览器原生下载，也可右键/长按另存。
     dl.href = url;
     if (window.self !== window.top) {
-      // 内嵌沙箱无 allow-downloads，任何下载都会被静默拦截（云浏览器实测）；
-      // 改为新窗口打开成片，在新窗口里右键/长按保存，这是实测可用的路径。
+      // 内嵌沙箱无 allow-downloads，下载会被静默拦截；开顶层中转页接收成片自动下载
       dl.removeAttribute("download");
-      dl.target = "_blank"; dl.rel = "noopener";
-      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB，新窗口保存）`;
-      dl.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
+      dl.removeAttribute("target");
+      dl.href = "#";
+      dl.onclick = (ev) => {
+        ev.preventDefault();
+        const base = location.href.split(/[?#]/)[0];
+        const win = window.open(`${base}?dl=1`, "_blank");
+        if (!win) { setDownloadStatus("新窗口被拦截，请用「在新窗口打开」保存。"); return; }
+        const onReady = (e) => {
+          if (e.data?.type !== "vts-dl-ready") return;
+          window.removeEventListener("message", onReady);
+          win.postMessage({ type: "vts-download", blob, filename }, "*");
+        };
+        window.addEventListener("message", onReady);
+        setTimeout(() => window.removeEventListener("message", onReady), 15000);
+        setDownloadStatus(`正在下载：${filename}…`);
+      };
     } else {
       dl.download = filename;
       dl.removeAttribute("target");
