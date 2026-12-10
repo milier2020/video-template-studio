@@ -594,8 +594,19 @@ $("exportBtn").addEventListener("click", async () => {
     $("downloadStatus").textContent = "";
     // 真实链接触发：程序化 click/window.open 在内嵌沙箱会被静默拦截，
     // 用户直接点挂好 href/download 的链接才走浏览器原生下载，也可右键/长按另存。
-    dl.href = url; dl.download = filename;
-    dl.onclick = () => setDownloadStatus(`正在下载：${filename}…如被拦截，可右键/长按此链接另存，或用「在新窗口打开」。`);
+    dl.href = url;
+    if (window.self !== window.top) {
+      // 内嵌沙箱无 allow-downloads，任何下载都会被静默拦截（云浏览器实测）；
+      // 改为新窗口打开成片，在新窗口里右键/长按保存，这是实测可用的路径。
+      dl.removeAttribute("download");
+      dl.target = "_blank"; dl.rel = "noopener";
+      dl.textContent = `下载成片（${(blob.size / 1024 / 1024).toFixed(1)} MB，新窗口保存）`;
+      dl.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
+    } else {
+      dl.download = filename;
+      dl.removeAttribute("target");
+      dl.onclick = () => setDownloadStatus(`正在下载：${filename}…`);
+    }
     const openLink = $("resultOpen");
     openLink.href = url;
     openLink.onclick = () => setDownloadStatus("已在新窗口打开成片，请在新窗口里右键/长按视频保存。");
