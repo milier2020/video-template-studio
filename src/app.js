@@ -124,11 +124,12 @@ async function loadDefaultImages(template) {
 }
 
 async function selectTemplate(id) {
-  if (app.template && app.template.id === id) return; // 已选中再点不重置
+  if (app.initialized && app.template.id === id) return; // 已选中再点不重置（首次初始化除外）
   const poster = $("poster");
   const tpl0 = templates.find((t) => t.id === id);
   if (poster && tpl0) { poster.src = tpl0.poster || tpl0.cover; poster.hidden = false; }
   stopPlayback();
+  app.initialized = true;
   app.template = getTemplate(id);
   app.images = {};
   app.texts = Object.fromEntries(app.template.texts.map((t) => [t.id, t.default]));
@@ -197,7 +198,7 @@ function slotCard(slot) {
   card.className = "slot-card";
   card.innerHTML = `
     <div class="slot-thumb" title="点击导入图片">
-      ${entry ? `<img src="${entry.url}" alt="" loading="eager" decoding="sync" />` : `<span class="thumb-empty">点击导入</span>`}
+      ${entry ? `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />` : `<span class="thumb-empty">点击导入</span>`}
     </div>
     <div class="slot-label">${slot.label}</div>
     <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>

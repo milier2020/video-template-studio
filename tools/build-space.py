@@ -8,7 +8,7 @@ Space's index.html.
 Only transforms: inline CSS/GSAP, ES modules -> classic IIFE bundle
 (import/export lines replaced, bodies verbatim), asset paths
 templates/<id>/assets/... -> assets/<prefix>-..., drop the 检查更新
-button+code (Space cannot self-update), and default-open 问尘缘.
+button+code (Space cannot self-update).
 """
 import re, subprocess, pathlib, shutil
 
@@ -52,17 +52,6 @@ def transform(rel):
         # Space cannot self-update: drop the trailing 检查更新 section
         # (alert/confirm are dead in the sandboxed iframe).
         src = src.split("// ---------- 检查更新")[0]
-        # Space defaults to 问尘缘; clear app.template first so
-        # selectTemplate's already-selected guard doesn't skip init.
-        old = "// ---------- 初始化 ----------\nselectTemplate(app.template.id);\n"
-        new = ("// ---------- 初始化 ----------\n"
-               "// 空间版初始化：默认打开模板「问尘缘」。先置空 app.template，\n"
-               "// 否则 selectTemplate 的“已选中不重置”守卫会让首次初始化直接返回、页面不渲染。\n"
-               "app.template = null;\n"
-               "selectTemplate(\"wen-chen-yuan\");\n\n"
-               "// （空间版：检查更新段已在打包时去掉）\n")
-        assert old in src
-        src = src.replace(old, new)
     # asset paths -> flat Space assets/
     src = src.replace("templates/sunset-2026/assets/defaults/", "assets/sunset-")
     src = src.replace("templates/sunset-2026/assets/cover.jpg", "assets/sunset-cover.jpg")
