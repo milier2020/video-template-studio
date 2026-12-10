@@ -483,3 +483,5 @@ html::-webkit-scrollbar, .stage::-webkit-scrollbar, .controls::-webkit-scrollbar
 html::-webkit-scrollbar-thumb, .stage::-webkit-scrollbar-thumb, .controls::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
 html.scrolling, .stage.scrolling, .controls.scrolling { scrollbar-color: var(--border) transparent; }
 html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thumb, .controls.scrolling::-webkit-scrollbar-thumb { background: var(--border); }
+
+.sandbox-notice { display: block; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent-2); font-size: 14px; font-weight: 600; line-height: 1.5; }

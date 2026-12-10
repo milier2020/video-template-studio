@@ -595,6 +595,7 @@ $("exportBtn").addEventListener("click", async () => {
     // 真实链接触发：程序化 click/window.open 在内嵌沙箱会被静默拦截，
     // 用户直接点挂好 href/download 的链接才走浏览器原生下载，也可右键/长按另存。
     dl.href = url;
+    $("sandboxNotice").hidden = window.self === window.top;
     if (window.self !== window.top) {
       // 内嵌沙箱无 allow-downloads，中转页直达又 unauthorized（云浏览器实测）；
       // 新窗口打开成片右键/长按保存是实测可用路径。
