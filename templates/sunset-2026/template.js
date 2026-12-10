@@ -272,11 +272,11 @@ function drawChevrons(ctx, t, state, W, H, disabled) {
 // 原片特征：边界是圆弧（非浅抛物线），先快速冲入约半幅、随后明显放缓爬行，
 // 下一张启动时上一张尚未完全覆盖；弧边外侧有柔和投影、内侧有亮边+渐暗。
 function curlRadius(age, W, isLast) {
-  const burst = 0.78 * Math.sqrt(clamp01(age / (age + 0.09)));
-  const creep = 0.55 * seg(age, 1.0, 2.6);
-  // 最后一张须在竖片闪入前完全覆盖，避免段落切换跳变（原片约 14.22s 补满）
-  const finish = isLast ? 0.50 * easeInOutCubic(seg(age, 0.45, 0.83)) : 0;
-  return W * (burst + creep + finish);
+  // 一张卷完（完全覆盖）才轮到下一张：半径在本段时长内冲满，
+  // 不再拖长爬行与下一张对向动画重叠
+  const burst = 0.85 * Math.sqrt(clamp01(age / (age + 0.09)));
+  const finish = 0.95 * easeInOutCubic(seg(age, 0.35, 0.88));
+  return W * (burst + finish);
 }
 
 function drawCurl(ctx, t, state, W, H, index, start, fromLeft, isLast) {
