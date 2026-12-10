@@ -275,7 +275,7 @@ function curlRadius(age, W, isLast) {
   // 一张卷完（完全覆盖）才轮到下一张：半径在本段时长内冲满，
   // 不再拖长爬行与下一张对向动画重叠
   const burst = 0.85 * Math.sqrt(clamp01(age / (age + 0.09)));
-  const finish = 0.95 * easeInOutCubic(seg(age, 0.35, 0.88));
+  const finish = 0.95 * easeInOutCubic(seg(age, 0.30, 0.75));
   return W * (burst + finish);
 }
 
