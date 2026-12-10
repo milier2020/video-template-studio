@@ -485,7 +485,14 @@ body {
   .layout { padding-bottom: 16px; }
   /* 左侧吸顶不做内部滚动，避免替换进度被滚掉一半；
      预览按视口高封顶，左侧列一屏内完整显示 */
-  .stage { position: sticky; top: 16px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: auto; }
+  .stage {
+    position: sticky; top: 16px;
+    max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: auto;
+    scrollbar-width: thin;
+    border-radius: 28px; background: var(--panel); border: 1px solid var(--border);
+    padding: 16px;
+  }
+  .stage > .replace-progress, .stage > .stage-card { background: transparent; border: 0; border-radius: 0; padding: 0; }
   .preview-wrap { max-width: calc((100dvh - 470px) * 16 / 9); margin-inline: auto; }
   .controls { padding-right: 4px; }
 }
