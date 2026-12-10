@@ -85,6 +85,19 @@ func main() {
 	var ln, ln6 net.Listener
 	var err error
 	for p := *port; p < *port+100; p++ {
+		// 先拨号探活：macOS 上已有服务绑 0.0.0.0:8000 时，
+		// Go 带 SO_REUSEADDR 仍能再绑 127.0.0.1:8000，Listen 查不出占用。
+		occupied := false
+		for _, host := range []string{"127.0.0.1", "::1"} {
+			if c, e := net.DialTimeout("tcp", net.JoinHostPort(host, fmt.Sprint(p)), 200*time.Millisecond); e == nil {
+				_ = c.Close()
+				occupied = true
+				break
+			}
+		}
+		if occupied {
+			continue
+		}
 		ln, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
 			continue
