@@ -59,13 +59,13 @@ body {
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(380px, 540px);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 540px);
   gap: 20px;
   padding-top: 16px;
   padding-bottom: 48px;
   align-items: start;
 }
-@media (max-width: 960px) {
+@media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; }
 }
 
@@ -104,12 +104,12 @@ body {
   padding: 16px;
 }
 .stage { position: sticky; top: 16px; min-width: 0; }
-@media (max-width: 960px) {
+@media (max-width: 760px) {
   /* 窄屏单列：预览吸顶但收小（高度封顶约 40dvh），
      下方控件滚动时仍能看到预览又不被整块挡住 */
   .stage { top: 8px; z-index: 10; }
   .stage-card { padding: 12px; border-radius: 25px; }
-  .preview-wrap { max-width: calc(40dvh * 16 / 9); margin-inline: auto; }
+  .preview-wrap { max-width: calc(32dvh * 16 / 9); margin-inline: auto; }
   .replace-progress { padding: 10px 14px; margin-bottom: 10px; }
   .stage-note { display: none; }
 }
