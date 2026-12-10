@@ -346,7 +346,9 @@ body {
 .export-row .field { min-width: 170px; }
 .export-method { border: 0; padding: 0; margin: 0; min-width: 0; }
 .export-method legend { padding: 0; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
-.export-method-options { display: flex; gap: 18px; align-items: center; min-height: 42px; }
+.export-method-options { display: flex; gap: 18px; align-items: center; height: 42px; }
+.export-row .field > span { display: block; height: 18px; line-height: 18px; }
+.export-method legend { display: block; height: 18px; line-height: 18px; margin-bottom: 6px; }
 .export-method-options label { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; cursor: pointer; }
 .export-method input { width: auto; padding: 0; accent-color: var(--accent); }
 .export-row > .btn { margin-left: auto; }
@@ -496,7 +498,7 @@ body {
     padding: 16px;
   }
   .stage > .replace-progress, .stage > .stage-card { background: transparent; border: 0; border-radius: 0; padding: 0; }
-  .preview-wrap, .transport, .export-row, .progress, .export-result, .stage-note {
+  .replace-progress, .preview-wrap, .transport, .export-row, .progress, .export-result, .stage-note {
     max-width: calc((100dvh - 470px) * 16 / 9); margin-inline: auto;
   }
   .controls { padding-right: 4px; }
