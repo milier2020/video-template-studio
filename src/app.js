@@ -707,3 +707,17 @@ if (stageEl && "ResizeObserver" in window) {
     document.documentElement.style.setProperty("--stage-h", `${stageEl.offsetHeight}px`);
   }).observe(stageEl);
 }
+
+// 给双列区补足高度，让左右吸顶有行程：页面滚到底时框顶仍停在 16px
+const layoutEl = document.querySelector(".layout");
+function syncLayoutHeight() {
+  if (!layoutEl) return;
+  if (innerWidth <= 760) { layoutEl.style.minHeight = ""; return; }
+  const offset = layoutEl.getBoundingClientRect().top + scrollY;
+  layoutEl.style.minHeight = `${Math.max(0, innerHeight - 16 - offset + (stageEl?.offsetHeight || 0))}px`;
+}
+if (layoutEl && "ResizeObserver" in window) {
+  new ResizeObserver(syncLayoutHeight).observe(document.body);
+  addEventListener("resize", syncLayoutHeight);
+  syncLayoutHeight();
+}
