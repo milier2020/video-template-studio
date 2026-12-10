@@ -457,3 +457,9 @@ body {
 .template-author { font-size: 12px; color: var(--accent); text-decoration: none; padding-inline: 4px; }
 .template-author-link { color: var(--accent); cursor: pointer; }
 @media (hover: hover) { .template-author:hover { text-decoration: underline; } }
+
+/* 手机端模板列表换行堆叠，不横向滚动 */
+@media (max-width: 760px) {
+  .template-list { flex-wrap: wrap; overflow-x: visible; scroll-snap-type: none; }
+  .template-card-wrap { flex: 1 1 100%; }
+}

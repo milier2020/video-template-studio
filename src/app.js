@@ -197,7 +197,7 @@ function slotCard(slot) {
   card.className = "slot-card";
   card.innerHTML = `
     <div class="slot-thumb" title="点击导入图片">
-      ${entry ? `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />` : `<span class="thumb-empty">点击导入</span>`}
+      ${entry ? `<img src="${entry.url}" alt="" loading="eager" decoding="sync" />` : `<span class="thumb-empty">点击导入</span>`}
     </div>
     <div class="slot-label">${slot.label}</div>
     <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>
