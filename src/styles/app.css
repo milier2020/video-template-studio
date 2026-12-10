@@ -104,9 +104,9 @@ body {
 }
 .stage { position: sticky; top: 16px; min-width: 0; }
 @media (max-width: 760px) {
-  /* 窄屏单列：预览吸顶但收小（高度封顶约 40dvh），
-     下方控件滚动时仍能看到预览又不被整块挡住 */
-  .stage { top: 8px; z-index: 10; }
+  /* 窄屏单列：预览不吸顶，左侧在上、右侧控件在下自然排列，
+     避免吸顶预览与下方控件重叠 */
+  .stage { position: static; }
   .stage-card { padding: 12px; border-radius: 25px; }
   .preview-wrap { max-width: calc(32dvh * 16 / 9); margin-inline: auto; }
   .replace-progress { padding: 10px 14px; margin-bottom: 10px; }
