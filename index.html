@@ -87,12 +87,6 @@
           <input id="volume" type="range" min="0" max="200" step="5" value="150" />
         </label>
         <div id="textFields"></div>
-        <div class="panel-head">
-          <h3 class="segment-title">转场时长与开关</h3>
-          <button id="segmentReset" class="btn btn-ghost" type="button" title="恢复默认时长并启用全部场景">恢复默认</button>
-        </div>
-        <p class="panel-note" id="segmentTotal">总时长 33.7 秒</p>
-        <div id="segmentFields" class="segment-grid"></div>
       </div>
       <div class="panel enter" style="--i:2">
         <div class="panel-head">
@@ -101,6 +95,10 @@
           <input id="bulkInput" type="file" accept="image/*" multiple hidden />
         </div>
         <p class="panel-note" id="slotSummary"></p>
+        <div class="panel-head">
+          <p class="panel-note" id="segmentTotal">总时长 33.7 秒</p>
+          <button id="segmentReset" class="btn btn-ghost" type="button" title="恢复默认时长并启用全部场景">恢复默认时长</button>
+        </div>
         <div id="slotList"></div>
       </div>
     </section>

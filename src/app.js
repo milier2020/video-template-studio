@@ -118,9 +118,9 @@ async function selectTemplate(id) {
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
   app.segmentDisabled = (app.template.segments || []).map(() => false);
   $("seek").max = String(totalDuration());
-  renderSegmentFields();
   renderTemplateList();
   renderSlots();
+  renderSegmentFields();
   renderTextFields();
   await loadDefaultImages(app.template);
   await setDefaultAudio();
@@ -186,10 +186,56 @@ function slotCard(slot) {
     <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>
     <div class="slot-hint">${slot.hint}</div>
     <div class="slot-status ${status.cls}">${status.text}</div>
+    <div class="slot-segment"></div>
     <div class="slot-actions">
       <button type="button" class="btn btn-ghost" data-act="pick">${entry ? "替换" : "导入"}</button>
       ${entry ? `<button type="button" class="btn btn-ghost" data-act="remove">移除</button>` : ""}
     </div>`;
+
+  // 本段时长与转场开关放在每个场景卡片下（与空间版一致）
+  const segIndex = app.template.slots.indexOf(slot);
+  const seg = (app.template.segments || [])[segIndex];
+  if (seg) {
+    const wrap = card.querySelector(".slot-segment");
+    wrap.dataset.index = String(segIndex);
+    const durRow = document.createElement("label");
+    durRow.className = "slot-duration";
+    durRow.innerHTML = `<span>本段时长</span>`;
+    const input = document.createElement("input");
+    input.type = "number"; input.min = "0.3"; input.max = "30"; input.step = "0.1";
+    input.value = String(app.segmentDurations[segIndex] ?? seg.defaultDuration);
+    input.setAttribute("aria-label", `${seg.label}时长（秒）`);
+    input.addEventListener("change", () => {
+      const v = Math.min(30, Math.max(0.3, Number(input.value) || seg.defaultDuration));
+      input.value = String(v);
+      app.segmentDurations[segIndex] = v;
+      onDurationsChanged();
+    });
+    const unit = document.createElement("span");
+    unit.textContent = "秒";
+    durRow.append(input, unit);
+    const toggleRow = document.createElement("div");
+    toggleRow.className = "slot-toggle-row";
+    toggleRow.innerHTML = `<span>转场动画</span>`;
+    const toggle = document.createElement("label");
+    toggle.className = "segment-toggle";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.checked = !app.segmentDisabled[segIndex];
+    cb.setAttribute("aria-label", `${seg.label}场景启用`);
+    const toggleText = document.createElement("span");
+    toggleText.className = "segment-toggle-text";
+    toggle.append(cb, toggleText);
+    cb.addEventListener("change", () => {
+      const active = app.segmentDisabled.filter((d) => !d).length;
+      if (!cb.checked && active <= 1) { cb.checked = true; return; }
+      app.segmentDisabled[segIndex] = !cb.checked;
+      refreshSegmentStates();
+      onDurationsChanged();
+    });
+    toggleRow.appendChild(toggle);
+    wrap.append(durRow, toggleRow);
+  }
 
   const pick = () => {
     const input = document.createElement("input");
@@ -354,62 +400,14 @@ function renderTextFields() {
 
 // ---------- 转场时长与开关（每段可自定义时长；禁用即删除该场景） ----------
 function renderSegmentFields() {
-  const wrap = $("segmentFields");
-  if (!wrap) return;
-  wrap.innerHTML = "";
-  (app.template.segments || []).forEach((seg, i) => {
-    const field = document.createElement("div");
-    field.className = "field segment-field";
-    field.dataset.index = String(i);
-    const head = document.createElement("div");
-    head.className = "segment-field-head";
-    const name = document.createElement("span");
-    name.className = "segment-name";
-    name.textContent = `${seg.label}（秒）`;
-    const toggle = document.createElement("label");
-    toggle.className = "segment-toggle";
-    const cb = document.createElement("input");
-    cb.type = "checkbox";
-    cb.checked = !app.segmentDisabled[i];
-    cb.setAttribute("aria-label", `${seg.label}场景启用`);
-    const toggleText = document.createElement("span");
-    toggleText.className = "segment-toggle-text";
-    toggle.append(cb, toggleText);
-    head.append(name, toggle);
-    const input = document.createElement("input");
-    input.type = "number";
-    input.min = "0.3";
-    input.max = "30";
-    input.step = "0.1";
-    input.value = String(app.segmentDurations[i] ?? seg.defaultDuration);
-    input.setAttribute("aria-label", `${seg.label}时长（秒）`);
-    input.addEventListener("change", () => {
-      const v = Math.min(30, Math.max(0.3, Number(input.value) || seg.defaultDuration));
-      input.value = String(v);
-      app.segmentDurations[i] = v;
-      onDurationsChanged();
-    });
-    cb.addEventListener("change", () => {
-      // 至少保留一段场景，避免总时长为 0 无法预览/导出
-      const active = app.segmentDisabled.filter((d) => !d).length;
-      if (!cb.checked && active <= 1) { cb.checked = true; return; }
-      app.segmentDisabled[i] = !cb.checked;
-      refreshSegmentStates();
-      onDurationsChanged(); // 总时长/进度条/音频截断点随删除或恢复更新
-    });
-    field.append(head, input);
-    wrap.appendChild(field);
-  });
   refreshSegmentStates();
   updateSegmentTotal();
 }
 
 // 同步每段开关的启用/已禁用外观；只剩一段启用时锁住它的开关
 function refreshSegmentStates() {
-  const wrap = $("segmentFields");
-  if (!wrap) return;
   const active = app.segmentDisabled.filter((d) => !d).length;
-  for (const field of wrap.children) {
+  for (const field of document.querySelectorAll(".slot-segment")) {
     const i = Number(field.dataset.index);
     const disabled = !!app.segmentDisabled[i];
     field.classList.toggle("is-disabled", disabled);
@@ -454,6 +452,7 @@ function onDurationsChanged() {
 $("segmentReset")?.addEventListener("click", () => {
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
   app.segmentDisabled = (app.template.segments || []).map(() => false);
+  renderSlots();
   renderSegmentFields();
   onDurationsChanged();
 });
