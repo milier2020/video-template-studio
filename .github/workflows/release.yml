@@ -1,6 +1,6 @@
 name: Release
 
-# 推版本 tag 时自动编译各平台 serve、打包并创建 GitHub Release。
+# 推版本 tag 时自动编译各平台二进制（资源已嵌入）、按系统分别打包并创建 GitHub Release。
 # 例：git tag 1.0.02 && git push origin 1.0.02
 on:
   push:
@@ -30,17 +30,16 @@ jobs:
           done
           ls -lh bin/
 
-      - name: 打包完整项目 zip
-        run: |
-          zip -r "video-template-studio-${GITHUB_REF_NAME}.zip" . -x ".git/*" "video-template-studio-*.zip" "dist/*"
-          ls -lh *.zip
-
-      - name: 二进制重命名（带项目名和版本号）
+      - name: 按系统分别打包（不打全量包）
         run: |
           mkdir -p dist
-          for f in bin/serve-*; do
-            base=$(basename "$f")
-            cp "$f" "dist/video-template-studio-${base/serve-/serve-${GITHUB_REF_NAME}-}"
+          for t in "windows amd64 .exe" "darwin amd64 " "darwin arm64 " "linux amd64 " "linux arm64 "; do
+            set -- $t
+            stage=$(mktemp -d)
+            cp "bin/serve-$1-$2$3" "$stage/video-template-studio$3"
+            chmod +x "$stage/video-template-studio$3"
+            (cd "$stage" && zip -q "$GITHUB_WORKSPACE/dist/video-template-studio-${GITHUB_REF_NAME}-$1-$2.zip" "video-template-studio$3")
+            rm -rf "$stage"
           done
           ls -lh dist/
 
@@ -59,5 +58,4 @@ jobs:
         with:
           body_path: release-notes.md
           files: |
-            video-template-studio-*.zip
-            dist/video-template-studio-serve-*
+            dist/video-template-studio-*.zip

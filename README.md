@@ -45,10 +45,9 @@
 
 ## 二进制文件使用说明
 
-Release 提供两种下载：
-
-- **完整包（推荐）**：`video-template-studio-<版本号>.zip`，内含全部页面文件和 `bin/` 下各平台预编译服务器，解压后双击启动脚本即可。
-- **单独二进制**：`video-template-studio-serve-<版本号>-<系统>-<架构>`，页面资源已全部嵌入，单个文件双击即可启动，不需要其它文件。
+Release 按系统分别打包，不打全量包：下载与自己系统对应的
+`video-template-studio-<版本号>-<系统>-<架构>.zip`，解压得到单个二进制文件
+（页面资源已全部嵌入），双击即可启动，不需要其它文件。
 
 按系统选择：Windows 用 `windows-amd64.exe`；macOS Intel 用 `darwin-amd64`、Apple 芯片（M 系列）用 `darwin-arm64`；Linux 按架构选 `linux-amd64` / `linux-arm64`。
 
