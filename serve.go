@@ -27,6 +27,9 @@ var version = "dev"
 
 const updateRepo = "milier2020/video-template-studio"
 
+// serverListener 供自升级重启时先释放端口，避免新进程顺延到下一个端口。
+var serverListener net.Listener
+
 //go:embed index.html src templates vendor
 var assets embed.FS
 
@@ -87,6 +90,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%d 起 100 个端口都被占用，请用 --port 指定其它端口\n", *port)
 		os.Exit(1)
 	}
+	serverListener = ln
 	url := fmt.Sprintf("http://localhost:%d/", *port)
 	fmt.Printf("视频合成工具 %s 已启动：%s（Ctrl+C 停止）\n", version, url)
 	go func() { // 后台检查新版本，只提示不自动替换
@@ -94,7 +98,7 @@ func main() {
 			fmt.Printf("发现新版本 %s（当前 %s），可在页面点「检查更新」或运行 --update 升级\n", latest, version)
 		}
 	}()
-	if !*noBrowser {
+	if !*noBrowser && os.Getenv("VTS_RESTARTED") == "" {
 		go func() { time.Sleep(500 * time.Millisecond); openBrowser(url) }()
 	}
 	// 优先用磁盘上的页面文件（开发时改完即生效），找不到则用嵌入资源
@@ -256,8 +260,25 @@ func downloadAndReplace(url string) error {
 	return nil
 }
 
+// 只接受本页面发出的更新请求：跨站页面无法带自定义头（会触发预检且无 CORS 放行），
+// 防止用户浏览其它网站时被偷偷触发下载替换与重启。
+func updateRequestAllowed(r *http.Request) bool {
+	if r.Header.Get("X-Update-Confirm") != "1" {
+		return false
+	}
+	if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host {
+		return false
+	}
+	return true
+}
+
 func handleUpdateCheck(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if !updateRequestAllowed(r) {
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]any{"error": "请求来源不合法"})
+		return
+	}
 	latest, _, err := latestRelease()
 	if err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"current": version, "error": err.Error()})
@@ -272,6 +293,11 @@ func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
 		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	if !updateRequestAllowed(r) {
+		w.WriteHeader(http.StatusForbidden)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "请求来源不合法"})
 		return
 	}
 	latest, url, err := latestRelease()
@@ -292,9 +318,16 @@ func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	// 用新版重启自身（参数不变），旧进程退出
 	go func() {
 		time.Sleep(300 * time.Millisecond)
+		// 先释放端口，新进程才能回到原端口，页面刷新不会落空；
+		// VTS_RESTARTED 让新进程不再重复打开浏览器标签页。
+		if serverListener != nil {
+			_ = serverListener.Close()
+			time.Sleep(100 * time.Millisecond)
+		}
 		exe, err := os.Executable()
 		if err == nil {
 			cmd := exec.Command(exe, os.Args[1:]...)
+			cmd.Env = append(os.Environ(), "VTS_RESTARTED=1")
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			_ = cmd.Start()
 		}

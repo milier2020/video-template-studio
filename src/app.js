@@ -591,14 +591,14 @@ $("updateBtn")?.addEventListener("click", async () => {
   btn.disabled = true;
   btn.textContent = "检查中…";
   try {
-    const r = await fetch("/api/update/check");
+    const r = await fetch("/api/update/check", { headers: { "X-Update-Confirm": "1" } });
     if (!r.ok) throw new Error("no-api");
     const d = await r.json();
     if (d.error) { alert(`检查更新失败：${d.error}`); return; }
     if (!d.hasUpdate) { alert(`已是最新版本 ${d.current}`); return; }
     if (!confirm(`发现新版本 ${d.latest}（当前 ${d.current}），下载并升级？升级后程序会自动重启。`)) return;
     btn.textContent = "升级中…";
-    const r2 = await fetch("/api/update/apply", { method: "POST" });
+    const r2 = await fetch("/api/update/apply", { method: "POST", headers: { "X-Update-Confirm": "1" } });
     const d2 = await r2.json();
     if (!d2.ok) { alert(`升级失败：${d2.error}`); return; }
     alert(`已升级到 ${d2.latest}，程序重启中，页面即将刷新`);
