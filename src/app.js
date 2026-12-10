@@ -78,7 +78,7 @@ function renderTemplateList() {
       <span class="template-meta">
         <strong>${tpl.name}</strong>
         <p>${tpl.description}</p>
-        <span>${tpl.slots.length} 张图片 · ${(tpl.id === app.template.id ? totalDuration() : tpl.duration).toFixed(1)} 秒 · ${tpl.width}×${tpl.height}</span>
+        ${tpl.id === app.template.id ? '<span class="template-badge">已选择</span>' : ""}
         ${tpl.author ? `<span class="template-author">作者 <span class="template-author-link" data-author-url="${tpl.author.url}">${tpl.author.name}</span></span>` : ""}
       </span>`;
     btn.querySelector(".template-author-link")?.addEventListener("click", (e) => {
@@ -116,6 +116,9 @@ async function loadDefaultImages(template) {
 }
 
 async function selectTemplate(id) {
+  const poster = $("poster");
+  const tpl0 = templates.find((t) => t.id === id);
+  if (poster && tpl0) { poster.src = tpl0.poster || tpl0.cover; poster.hidden = false; }
   stopPlayback();
   app.template = getTemplate(id);
   app.images = {};
@@ -472,6 +475,7 @@ function stopPlayback() {
 }
 
 function playFrom(t) {
+  $("poster").hidden = true;
   app.cancelTick?.(); // 防重复启动出两条循环
   app.playing = true;
   app.playT0 = performance.now() - t * 1000;
@@ -516,6 +520,7 @@ $("playBtn").addEventListener("click", () => {
 });
 
 $("seek").addEventListener("input", (e) => {
+  $("poster").hidden = true;
   const t = Number(e.target.value);
   if (app.playing) {
     app.playT0 = performance.now() - t * 1000;
