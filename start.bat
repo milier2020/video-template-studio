@@ -4,6 +4,10 @@ setlocal
 cd /d "%~dp0"
 chcp 65001 >nul
 
+if exist bin\serve-windows-amd64.exe (
+  bin\serve-windows-amd64.exe %*
+  goto :eof
+)
 where py >nul 2>nul
 if %errorlevel%==0 (
   py -3 tools\serve.py %*
@@ -20,6 +24,6 @@ if %errorlevel%==0 (
   goto :eof
 )
 
-echo 未找到 Python。请先安装 Python 3（https://www.python.org/downloads/，安装时勾选 Add to PATH），
+echo 未找到预编译服务 bin\serve-windows-amd64.exe，也未找到 Python。
 echo 或用 Node 备选：npx --yes serve .  然后打开它输出的地址。
 pause
