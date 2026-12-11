@@ -123,7 +123,35 @@ async function exportOffline(opts) {
       const rendered = await renderAudioOffline(audioBlob, audioMode, volume, duration, signal);
       encodeAudio(audioEncoder, rendered);
     }
-    for (let i = 0; i < totalFrames; i++) {
+    if (opts.videoPlayback) {
+      // 视频素材：逐帧 seek 太慢，改让视频实时播放、按真实时间取帧编码
+      opts.onOfflineStart?.();
+      try {
+        await new Promise((resolve, reject) => {
+          const t0 = performance.now();
+          let lastTs = -1;
+          const tick = () => {
+            try {
+              if (signal?.aborted) return reject(new DOMException("已取消导出", "AbortError"));
+              if (encErr) return reject(encErr);
+              const t = (performance.now() - t0) / 1000;
+              template.render(ctx, Math.min(t, duration), state, width, height);
+              const ts = Math.round(Math.min(t, duration) * 1e6);
+              if (ts > lastTs) {
+                const frame = new VideoFrame(canvas, { timestamp: ts, duration: Math.round(1e6 / fps) });
+                videoEncoder.encode(frame, { keyFrame: lastTs < 0 });
+                frame.close();
+                lastTs = ts;
+              }
+              onProgress?.(Math.min(1, t / duration));
+              if (t >= duration) return resolve();
+              scheduleFrame(tick);
+            } catch (err) { reject(err); }
+          };
+          tick();
+        });
+      } finally { opts.onOfflineEnd?.(); }
+    } else for (let i = 0; i < totalFrames; i++) {
       if (signal?.aborted) throw new DOMException("已取消导出", "AbortError");
       if (encErr) throw encErr;
       await opts.prepareFrame?.(Math.min(i / fps, duration));

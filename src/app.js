@@ -611,6 +611,9 @@ $("exportBtn").addEventListener("click", async () => {
       height: h,
       signal: app.exportAbort.signal,
       prepareFrame: (t) => seekVideosTo(t),
+      videoPlayback: videoEntries().length > 0,
+      onOfflineStart: () => syncVideosTo(0, true),
+      onOfflineEnd: () => { for (const e of videoEntries()) e.img.pause(); },
       onRealtimeStart: () => syncVideosTo(0, true),
       onMode: (mode) => {
         app.exportMode = mode;
