@@ -158,46 +158,33 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     const shown = title.slice(0, Math.ceil(title.length * clamp01((p - 0.68) / 0.28)));
     text(ctx, shown, W / 2, H * 0.52, H * 0.11, "#fff", "Georgia,serif", 1, 2);
   } else if (i === 1) {
-    // X 形逐帧分析：四边中心菱形窗同步扩张揭示画面（黑区为菱形间隙）
-    // → 上下小菱形框线展开 → 光扫 → 文字中心展开
+    // X 形逐帧：左右黑菱形慢退补齐 → 上下黑三角收缩 → 菱形框线+光扫 → 文字中心展开
     const cx = W / 2, cy = H / 2;
-    const qReveal = easeInOutCubic(clamp01(p / 0.28));
-    const rx = lerp(W * 0.28, W * 0.85, qReveal);
-    const ry = lerp(H * 0.42, H * 1.05, qReveal);
-    ctx.save(); ctx.beginPath();
-    for (const [mx, my] of [[cx, 0], [cx, H], [0, cy], [W, cy]]) {
-      ctx.moveTo(mx, my - ry); ctx.lineTo(mx + rx, my);
-      ctx.lineTo(mx, my + ry); ctx.lineTo(mx - rx, my); ctx.closePath();
+    full(1, 1.05);
+    ctx.fillStyle = "#000";
+    const qL = easeInOutCubic(clamp01(p / 0.3));
+    const qR = easeInOutCubic(clamp01((p - 0.05) / 0.3));
+    const apexL = lerp(cx, -W * 0.05, qL), apexR = lerp(cx, W * 1.05, qR);
+    ctx.beginPath(); poly(ctx, [[0, 0], [apexL, cy], [0, H]]); ctx.fill();
+    ctx.beginPath(); poly(ctx, [[W, 0], [apexR, cy], [W, H]]); ctx.fill();
+    const qCap = easeInOutCubic(clamp01((p - 0.28) / 0.22));
+    const capW = W * 0.055 * (1 - qCap), capH = H * 0.11 * (1 - qCap);
+    if (capW > 1 && p > 0.12) {
+      ctx.beginPath(); poly(ctx, [[cx - capW, H * 0.36], [cx + capW, H * 0.36], [cx, H * 0.36 - capH]]); ctx.fill();
+      ctx.beginPath(); poly(ctx, [[cx - capW, H * 0.64], [cx + capW, H * 0.64], [cx, H * 0.64 + capH]]); ctx.fill();
     }
-    ctx.clip(); full(1, 1.05); ctx.restore();
-    // 菱形窗边缘线
-    ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (const [mx, my] of [[cx, 0], [cx, H], [0, cy], [W, cy]]) {
-      ctx.moveTo(mx, my - ry); ctx.lineTo(mx + rx, my);
-      ctx.lineTo(mx, my + ry); ctx.lineTo(mx - rx, my); ctx.closePath();
-    }
-    ctx.stroke();
-    // 上下小菱形框线展开（中心在上下半区）
-    const qDia = easeInOutCubic(clamp01((p - 0.32) / 0.33));
-    if (qDia > 0) {
-      const dw = lerp(W * 0.04, W * 0.52, qDia), dh = lerp(H * 0.07, H * 0.52, qDia);
+    // 最终线框：X 对角线 + 上下大菱形（顶点在中心与左右边缘）
+    const qLine = clamp01((p - 0.25) / 0.3);
+    if (qLine > 0) {
+      ctx.strokeStyle = `rgba(0,0,0,${0.85 * qLine})`; ctx.lineWidth = 3;
       ctx.beginPath();
+      ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
       for (const yy of [H * 0.25, H * 0.75]) {
+        const dw = lerp(W * 0.1, W, easeInOutCubic(qLine)), dh = lerp(H * 0.14, H * 0.5, easeInOutCubic(qLine));
         ctx.moveTo(cx, yy - dh / 2); ctx.lineTo(cx + dw / 2, yy);
         ctx.lineTo(cx, yy + dh / 2); ctx.lineTo(cx - dw / 2, yy); ctx.closePath();
       }
       ctx.stroke();
-      // 光扫过菱形边
-      const qGlow = clamp01((p - 0.45) / 0.3);
-      if (qGlow > 0 && qGlow < 1) {
-        ctx.strokeStyle = `rgba(255,255,255,${0.7 * Math.sin(qGlow * Math.PI)})`;
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        const gx = lerp(W * 0.15, W * 0.85, qGlow);
-        ctx.moveTo(gx, H * 0.55); ctx.lineTo(gx + W * 0.18, H * 0.95);
-        ctx.stroke();
-      }
     }
     const qText = clamp01((p - 0.62) / 0.28);
     if (qText > 0 && texts.cloudLine) {
