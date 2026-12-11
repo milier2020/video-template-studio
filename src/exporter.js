@@ -126,6 +126,7 @@ async function exportOffline(opts) {
     for (let i = 0; i < totalFrames; i++) {
       if (signal?.aborted) throw new DOMException("已取消导出", "AbortError");
       if (encErr) throw encErr;
+      await opts.prepareFrame?.(Math.min(i / fps, duration));
       template.render(ctx, Math.min(i / fps, duration), state, width, height);
       const frame = new VideoFrame(canvas, {
         timestamp: Math.round(i * 1e6 / fps),
@@ -244,6 +245,7 @@ async function exportRealtime(opts) {
   try {
     recorder.start(250);
     if (source) source.start();
+    opts.onRealtimeStart?.();
     const t0 = performance.now();
     await new Promise((resolve, reject) => {
       // 用帧调度器而非裸 rAF：页面切后台时 rAF 停摆、录制与音频却继续，

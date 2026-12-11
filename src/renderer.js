@@ -11,11 +11,14 @@ export const easeInOutCubic = (p) =>
 
 // 按 cover 方式把图片画进矩形（居中裁切），可选源图偏移比例 fx/fy（0..1，默认居中）
 export function drawCover(ctx, img, x, y, w, h, fx = 0.5, fy = 0.5) {
-  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const iw = img.naturalWidth || img.videoWidth;
+  const ih = img.naturalHeight || img.videoHeight;
+  if (!iw || !ih) return;
+  const scale = Math.max(w / iw, h / ih);
   const sw = w / scale;
   const sh = h / scale;
-  const sx = (img.naturalWidth - sw) * fx;
-  const sy = (img.naturalHeight - sh) * fy;
+  const sx = (iw - sw) * fx;
+  const sy = (ih - sh) * fy;
   ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
 }
 

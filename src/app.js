@@ -157,9 +157,10 @@ function slotStatus(slot) {
     notes.push(`小于最低 ${slot.minimum.w}×${slot.minimum.h}，导出会发糊`);
   if (Math.abs(ratio - target) / target > 0.06)
     notes.push("不是 16:9，会居中裁切");
+  const kind = entry.kind === "video" ? `视频 ${entry.duration?.toFixed(1) ?? "?"}s · ` : "";
   return notes.length
-    ? { cls: "warn", text: `已导入 ${entry.w}×${entry.h} · ${notes.join("；")}` }
-    : { cls: "ok", text: `已导入 ${entry.w}×${entry.h} ✓` };
+    ? { cls: "warn", text: `已导入 ${kind}${entry.w}×${entry.h} · ${notes.join("；")}` }
+    : { cls: "ok", text: `已导入 ${kind}${entry.w}×${entry.h} ✓` };
 }
 
 function renderSlots() {
@@ -198,7 +199,9 @@ function slotCard(slot) {
   card.className = "slot-card";
   card.innerHTML = `
     <div class="slot-thumb" title="点击导入图片">
-      ${entry ? `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />` : `<span class="thumb-empty">点击导入</span>`}
+      ${entry ? (entry.kind === "video"
+        ? `<video src="${entry.url}" muted playsinline preload="metadata"></video>`
+        : `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />`) : `<span class="thumb-empty">点击导入</span>`}
     </div>
     <div class="slot-label">${slot.label}</div>
     <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>
@@ -258,7 +261,7 @@ function slotCard(slot) {
   const pick = () => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = "image/*";
+    input.accept = "image/*,video/*";
     input.addEventListener("change", () => {
       if (input.files[0]) importImage(slot, input.files[0]);
     });
@@ -280,7 +283,7 @@ function slotCard(slot) {
   card.addEventListener("drop", (e) => {
     e.preventDefault();
     card.classList.remove("dragover");
-    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/"));
+    const file = [...e.dataTransfer.files].find((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
     if (file) importImage(slot, file);
   });
   return card;
@@ -288,26 +291,59 @@ function slotCard(slot) {
 
 async function importImage(slot, file) {
   const url = URL.createObjectURL(file);
-  const img = new Image();
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = reject;
-    img.src = url;
-  });
-  if (app.images[slot.id]) URL.revokeObjectURL(app.images[slot.id].url);
-  app.images[slot.id] = {
-    img,
-    url,
-    name: file.name,
-    w: img.naturalWidth,
-    h: img.naturalHeight,
-  };
+  let entry;
+  if (file.type.startsWith("video/")) {
+    const video = document.createElement("video");
+    video.muted = true; video.loop = true; video.playsInline = true; video.preload = "auto";
+    await new Promise((resolve, reject) => {
+      video.onloadeddata = resolve;
+      video.onerror = () => reject(new Error("视频加载失败"));
+      video.src = url;
+    });
+    entry = { img: video, url, name: file.name, kind: "video",
+      w: video.videoWidth, h: video.videoHeight, duration: video.duration };
+  } else {
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = url;
+    });
+    entry = { img, url, name: file.name, w: img.naturalWidth, h: img.naturalHeight };
+  }
+  if (app.images[slot.id]) { app.images[slot.id].img.pause?.(); URL.revokeObjectURL(app.images[slot.id].url); }
+  app.images[slot.id] = entry;
   renderSlots();
+  syncVideosTo(app.position, app.playing);
   drawAt(app.position);
 }
 
+// 视频素材同步：预览播放时一起播，拖动/导出逐帧时 seek 到对应时刻（循环）
+function videoEntries() {
+  return Object.values(app.images).filter((e) => e.kind === "video");
+}
+function syncVideosTo(t, play) {
+  for (const e of videoEntries()) {
+    const v = e.img;
+    if (e.duration) v.currentTime = t % e.duration;
+    if (play) v.play().catch(() => {}); else v.pause();
+  }
+}
+async function seekVideosTo(t) {
+  await Promise.all(videoEntries().map((e) => new Promise((resolve) => {
+    const v = e.img;
+    v.pause();
+    const target = e.duration ? t % e.duration : 0;
+    if (Math.abs(v.currentTime - target) < 0.01 && v.readyState >= 2) return resolve();
+    const done = () => { v.removeEventListener("seeked", done); resolve(); };
+    v.addEventListener("seeked", done);
+    v.currentTime = target;
+    setTimeout(done, 120); // seek 卡住时不阻塞导出
+  })));
+}
+
 $("bulkInput").addEventListener("change", async (e) => {
-  const files = [...e.target.files].filter((f) => f.type.startsWith("image/"));
+  const files = [...e.target.files].filter((f) => f.type.startsWith("image/") || f.type.startsWith("video/"));
   e.target.value = "";
   if (!files.length) return;
   // 先填空槽位；都满了则从第一个槽位起按顺序替换
@@ -478,6 +514,7 @@ $("segmentReset")?.addEventListener("click", () => {
 // ---------- 预览播放 ----------
 function stopPlayback() {
   app.playing = false;
+  for (const e of videoEntries()) e.img.pause();
   app.cancelTick?.();
   app.cancelTick = null;
   audioEl.pause();
@@ -490,6 +527,7 @@ function playFrom(t) {
   app.playing = true;
   app.playT0 = performance.now() - t * 1000;
   $("playBtn").textContent = "⏸ 暂停";
+  syncVideosTo(t, true);
   syncAudioTo(t);
   const tick = () => {
     if (!app.playing) return;
@@ -536,6 +574,7 @@ $("seek").addEventListener("input", (e) => {
     app.playT0 = performance.now() - t * 1000;
     syncAudioTo(t);
   }
+  syncVideosTo(t, app.playing);
   drawAt(t);
 });
 // 拖动期间播放循环不回写滑块（见 drawAt），松手后恢复跟随
@@ -571,6 +610,8 @@ $("exportBtn").addEventListener("click", async () => {
       width: w,
       height: h,
       signal: app.exportAbort.signal,
+      prepareFrame: (t) => seekVideosTo(t),
+      onRealtimeStart: () => syncVideosTo(0, true),
       onMode: (mode) => {
         app.exportMode = mode;
         if (mode === "realtime")
