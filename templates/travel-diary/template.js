@@ -169,54 +169,96 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.restore();
     }
   } else if (i === 1) {
-    // 第二场景：先形成一个大 X（两条斜带），再填充 X 四个方向的缺口
+    // 第二场景（原片逐帧量测，坐标为占画面宽/高的比例）：
+    // 两条宽斜带先后自上而下生长成大 X（\ 带顶边 6.4%–39.4%W，/ 带镜像），
+    // 四个黑缺口再按左→右→上→下以三角形从外缘向顶点填充，填满后留下
+    // 左右 > / < chevron 线与上下 V / ^ 线（顶点 34%/66%W、21%/79%H，
+    // 不是角到角的直对角线）；随后沿线光扫，中央菱形自 4.6s 起扩张
+    // （约每 0.75s 一道、边与斜带平行），文字自中心向两侧展开。
     const ts = 2.45 + p * 3.55;
     const cx = W / 2, cy = H / 2;
-    // 阶段一：大 X 形成（2.45–3.1s），斜带由细变宽
-    const qX = easeInOutCubic(clamp01((ts - 2.45) / 0.65));
-    const band = lerp(0.02, 0.16, qX); // 斜带半宽（相对 H）
-    ctx.save(); ctx.beginPath();
-    // \ 斜带与 / 斜带
-    ctx.moveTo(-band * W, 0); ctx.lineTo(band * W, 0); ctx.lineTo(W + band * W, H); ctx.lineTo(W - band * W, H); ctx.closePath();
-    ctx.moveTo(W - band * W, 0); ctx.lineTo(W + band * W, 0); ctx.lineTo(band * W, H); ctx.lineTo(-band * W, H); ctx.closePath();
-    ctx.clip(); full(1, 1.05); ctx.restore();
-    // 阶段二：填充四个方向缺口（上→下→左→右，3.1–4.3s）
-    const gaps = [
-      [[0, 0], [W, 0], [cx, cy]],        // 上
-      [[0, H], [W, H], [cx, cy]],        // 下
-      [[0, 0], [cx, cy], [0, H]],        // 左
-      [[W, 0], [cx, cy], [W, H]],        // 右
-    ];
-    gaps.forEach((tri, k) => {
-      const q = easeInOutCubic(clamp01((ts - 3.1 - k * 0.3) / 0.45));
-      if (q <= 0) return;
-      // 缺口从 X 边缘向外填充：三角按 q 缩放揭示
+    const img = () => full(1, 1.02);
+    // 斜带多边形：\ 带与 / 带（顶边各占约 33%W）
+    const bandA = [[0.064, 0], [0.394, 0], [0.936, 1], [0.606, 1]];
+    const bandB = [[0.606, 0], [0.936, 0], [0.394, 1], [0.064, 1]];
+    const drawBand = (band, depth) => {
+      if (depth <= 0) return;
       ctx.save(); ctx.beginPath();
-      const [a, b, c] = tri;
-      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-      const pa = [lerp(c[0], a[0], q), lerp(c[1], a[1], q)];
-      const pb = [lerp(c[0], b[0], q), lerp(c[1], b[1], q)];
-      poly(ctx, [c, pa, pb]); ctx.clip(); full(1, 1.05); ctx.restore();
+      poly(ctx, band.map(([x, y]) => [x * W, y * H]));
+      ctx.clip();
+      ctx.beginPath(); ctx.rect(0, 0, W, H * depth); ctx.clip();
+      img(); ctx.restore();
+    };
+    // \ 带切入时已生长大半（2.47s 深约 82%H），约 2.55s 到底；
+    // / 带约 2.60s 自右上出现，约 2.76s 到底，大 X 形成。
+    drawBand(bandA, clamp01(0.74 + (ts - 2.45) * 3));
+    drawBand(bandB, clamp01((ts - 2.62) / 0.135));
+    // 缺口填充：揭示三角形自外缘向顶点生长，未填部分即黑色 chevron/V 带
+    const fills = [
+      { t0: 2.80, dur: 0.17, tri: (s) => [[0, 0.5 - 0.5 * s], [0.064 * s, 0.5 - 0.5 * s], [0.34 * s, 0.5], [0.064 * s, 0.5 + 0.5 * s], [0, 0.5 + 0.5 * s]] },
+      { t0: 2.97, dur: 0.24, ease: (q) => Math.pow(q, 2.8), tri: (s) => [[1, 0.5 - 0.5 * s], [1 - 0.064 * s, 0.5 - 0.5 * s], [1 - 0.34 * s, 0.5], [1 - 0.064 * s, 0.5 + 0.5 * s], [1, 0.5 + 0.5 * s]] },
+      { t0: 3.30, dur: 0.10, tri: (s) => [[0.5 - 0.11 * s, 0], [0.5 + 0.11 * s, 0], [0.5, 0.21 * s]] },
+      { t0: 3.47, dur: 0.16, tri: (s) => [[0.5 - 0.11 * s, 1], [0.5 + 0.11 * s, 1], [0.5, 1 - 0.21 * s]] },
+    ];
+    const fillQ = fills.map((f) => clamp01((ts - f.t0) / f.dur));
+    fills.forEach((f, k) => {
+      const s = (f.ease || easeInOutCubic)(fillQ[k]);
+      if (s <= 0) return;
+      clipDraw(ctx, () => poly(ctx, f.tri(s).map(([x, y]) => [x * W, y * H])), img);
     });
-    // X 边缘线
-    ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
-    ctx.stroke();
-    // 中央大菱形框扩张 + 文字中心展开
-    const qDia = easeInOutCubic(clamp01((ts - 4.3) / 1.4));
-    if (qDia > 0) {
-      const dw = lerp(0.24, 0.68, qDia) * W, dh = lerp(0.34, 0.98, qDia) * H;
+    // 填满后留下的折线（chevron / V / ^），随填充完成淡入
+    const lines = [
+      [[0.064, 0], [0.34, 0.5], [0.064, 1]],
+      [[0.936, 0], [0.66, 0.5], [0.936, 1]],
+      [[0.394, 0], [0.5, 0.21], [0.606, 0]],
+      [[0.394, 1], [0.5, 0.79], [0.606, 1]],
+    ];
+    const strokePts = (pts) => {
       ctx.beginPath();
-      ctx.moveTo(cx, cy - dh / 2); ctx.lineTo(cx + dw / 2, cy);
-      ctx.lineTo(cx, cy + dh / 2); ctx.lineTo(cx - dw / 2, cy); ctx.closePath();
+      pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * W, y * H) : ctx.moveTo(x * W, y * H)));
+      ctx.stroke();
+    };
+    ctx.lineJoin = "miter";
+    lines.forEach((pts, k) => {
+      let a = clamp01((fillQ[k] - 0.75) / 0.25);
+      if (k >= 2) a *= 1 - clamp01((ts - 4.7) / 0.4); // 菱形扩张后上下 V/^ 线融入菱形边
+      if (a <= 0) return;
+      ctx.strokeStyle = `rgba(0,0,0,${0.9 * a})`;
+      ctx.lineWidth = Math.max(2, H * 0.010);
+      strokePts(pts);
+    });
+    // 沿折线的光扫（约 3.7–4.7s）：白色虚线辉光沿线流动
+    const sweep = clamp01((ts - 3.7) / 0.25) * (1 - clamp01((ts - 4.45) / 0.3));
+    if (sweep > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(230,245,255,${0.9 * sweep})`;
+      ctx.lineWidth = Math.max(2, H * 0.005);
+      ctx.shadowColor = "rgba(200,230,255,.95)"; ctx.shadowBlur = H * 0.03;
+      ctx.setLineDash([H * 0.22, H * 0.55]);
+      ctx.lineDashOffset = -ts * H * 0.9;
+      lines.forEach(strokePts);
+      ctx.restore();
+    }
+    // 中央菱形扩张：半宽约 13.5%W 起、每秒 +16.5%W（半高按斜带坡度同比），
+    // 约每 0.75s 一道新菱形跟上（5.8s 时外道约 16%/84%W、内道约 29%/71%W）
+    for (let k = 0; k < 2; k++) {
+      const age = ts - (4.6 + k * 0.75);
+      if (age <= 0) continue;
+      const hwFrac = 0.135 + 0.175 * age;
+      const hw = hwFrac * W, hh = (hwFrac / 0.552) * H;
+      ctx.strokeStyle = `rgba(0,0,0,${0.9 * clamp01(age / 0.15)})`;
+      ctx.lineWidth = Math.max(2, H * 0.010);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - hh); ctx.lineTo(cx + hw, cy);
+      ctx.lineTo(cx, cy + hh); ctx.lineTo(cx - hw, cy); ctx.closePath();
       ctx.stroke();
     }
-    const qText = clamp01((ts - 4.9) / 0.9);
+    // 文字自中心向两侧展开（约 4.7s 起，5.55s 完整）
+    const qText = clamp01((ts - 4.62) / 0.9);
     if (qText > 0 && texts.cloudLine) {
       ctx.save(); ctx.beginPath();
-      ctx.rect(cx - W * 0.32 * qText, H * 0.42, W * 0.64 * qText, H * 0.2); ctx.clip();
-      text(ctx, texts.cloudLine, cx, H * 0.52, H * 0.055, "#fff", SERIF_CN, 1, 4);
+      ctx.rect(cx - W * 0.30 * qText, H * 0.40, W * 0.60 * qText, H * 0.24); ctx.clip();
+      text(ctx, texts.cloudLine, cx, H * 0.515, H * 0.07, "#fff", SERIF_CN, 1, H * 0.012);
       ctx.restore();
     }
   } else if (i === 2) {
