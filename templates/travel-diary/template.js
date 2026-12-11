@@ -169,65 +169,50 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.restore();
     }
   } else if (i === 1) {
-    // 原片 2.45–6s：斜带揭示成 X → 左右黑菱形退场（左先右后）→ 上下黑三角收缩成线框
-    // → 左右尖角线 + 上下小菱形线框 → 中央大菱形框扩张，文字自中心向两侧展开。
+    // 第二场景：先形成一个大 X（两条斜带），再填充 X 四个方向的缺口
     const ts = 2.45 + p * 3.55;
     const cx = W / 2, cy = H / 2;
-    full(1, 1.05);
-    ctx.fillStyle = "#000";
-    const P = (x, y) => [x * W, y * H];
-    const fillPoly = (pts) => { ctx.beginPath(); poly(ctx, pts.map(([x, y]) => P(x, y))); ctx.fill(); };
-    // 右上 / 左下黑角退场，露出 \ 斜带（2.45–2.9s）
-    const corner = easeInOutCubic(clamp01((ts - 2.45) / 0.45));
-    if (corner < 1) {
-      const a = lerp(0.2, 1.02, corner), b = lerp(0.42, 0.02, corner);
-      fillPoly([[a, 0], [1, 0], [1, b], [lerp(0.4, 1.02, corner), b]]);
-      fillPoly([[0, lerp(0.58, 0.98, corner)], [lerp(0.14, -0.02, corner), lerp(0.58, 0.8, corner)], [lerp(0.34, -0.02, corner), 1], [0, 1]]);
-    }
-    // 左右黑菱形：左 2.75–3.0s 退场，右 2.6–3.25s 退场
-    const leftApex = lerp(0.34, -0.04, easeInOutCubic(clamp01((ts - 2.75) / 0.25)));
-    if (ts > 2.6 && leftApex > -0.03) fillPoly([[0, 0.12], [leftApex, 0.5], [0, 0.88], [-0.06, 0.5]]);
-    const rightApex = lerp(0.5, 1.04, easeInOutCubic(clamp01((ts - 2.6) / 0.65)));
-    if (rightApex < 1.03) fillPoly([[1, 0.1], [rightApex, 0.5], [1, 0.9], [1.06, 0.5]]);
-    // 上下黑三角：2.62s 起长入，上三角 3.25–3.5s 收成线框，下三角填充至约 4.1s
-    const triIn = easeOutCubic(clamp01((ts - 2.62) / 0.26));
-    const topOut = easeInOutCubic(clamp01((ts - 3.25) / 0.25));
-    if (triIn > 0 && topOut < 1) {
-      const hw = 0.09 * triIn * (1 - topOut * 0.2), apexY = 0.2 * triIn * (1 - topOut);
-      fillPoly([[0.5 - hw, 0], [0.5 + hw, 0], [0.5, apexY]]);
-    }
-    const botOut = easeInOutCubic(clamp01((ts - 3.85) / 0.3));
-    if (triIn > 0 && botOut < 1) {
-      const hw = 0.09 * triIn * (1 - botOut * 0.2), apexY = 1 - 0.2 * triIn * (1 - botOut);
-      fillPoly([[0.5 - hw, 1], [0.5 + hw, 1], [0.5, apexY]]);
-    }
-    // 线框：左右尖角（> <）+ 上下小菱形，3.0s 起出现
-    const qLine = clamp01((ts - 3.0) / 0.4);
-    if (qLine > 0) {
-      const fade = 1 - easeInOutCubic(clamp01((ts - 4.25) / 1.25)) * 0.75;
-      ctx.strokeStyle = `rgba(0,0,0,${0.9 * qLine * fade})`; ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(...P(0.02, 0)); ctx.lineTo(...P(0.32, 0.5)); ctx.lineTo(...P(0.02, 1));
-      ctx.moveTo(...P(0.98, 0)); ctx.lineTo(...P(0.68, 0.5)); ctx.lineTo(...P(0.98, 1));
-      // 上下小菱形线框（中心在画面上下边）
-      ctx.moveTo(...P(0.41, 0)); ctx.lineTo(...P(0.5, 0.17)); ctx.lineTo(...P(0.59, 0));
-      ctx.moveTo(...P(0.41, 1)); ctx.lineTo(...P(0.5, 0.83)); ctx.lineTo(...P(0.59, 1));
-      ctx.stroke();
-    }
-    // 中央大菱形框 3.75s 起扩张至 6s 接近满幅，带微光
-    const qDia = easeInOutCubic(clamp01((ts - 3.75) / 2.25));
+    // 阶段一：大 X 形成（2.45–3.1s），斜带由细变宽
+    const qX = easeInOutCubic(clamp01((ts - 2.45) / 0.65));
+    const band = lerp(0.02, 0.16, qX); // 斜带半宽（相对 H）
+    ctx.save(); ctx.beginPath();
+    // \ 斜带与 / 斜带
+    ctx.moveTo(-band * W, 0); ctx.lineTo(band * W, 0); ctx.lineTo(W + band * W, H); ctx.lineTo(W - band * W, H); ctx.closePath();
+    ctx.moveTo(W - band * W, 0); ctx.lineTo(W + band * W, 0); ctx.lineTo(band * W, H); ctx.lineTo(-band * W, H); ctx.closePath();
+    ctx.clip(); full(1, 1.05); ctx.restore();
+    // 阶段二：填充四个方向缺口（上→下→左→右，3.1–4.3s）
+    const gaps = [
+      [[0, 0], [W, 0], [cx, cy]],        // 上
+      [[0, H], [W, H], [cx, cy]],        // 下
+      [[0, 0], [cx, cy], [0, H]],        // 左
+      [[W, 0], [cx, cy], [W, H]],        // 右
+    ];
+    gaps.forEach((tri, k) => {
+      const q = easeInOutCubic(clamp01((ts - 3.1 - k * 0.3) / 0.45));
+      if (q <= 0) return;
+      // 缺口从 X 边缘向外填充：三角按 q 缩放揭示
+      ctx.save(); ctx.beginPath();
+      const [a, b, c] = tri;
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const pa = [lerp(c[0], a[0], q), lerp(c[1], a[1], q)];
+      const pb = [lerp(c[0], b[0], q), lerp(c[1], b[1], q)];
+      poly(ctx, [c, pa, pb]); ctx.clip(); full(1, 1.05); ctx.restore();
+    });
+    // X 边缘线
+    ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
+    ctx.stroke();
+    // 中央大菱形框扩张 + 文字中心展开
+    const qDia = easeInOutCubic(clamp01((ts - 4.3) / 1.4));
     if (qDia > 0) {
-      const dw = lerp(0.3, 0.68, qDia) * W, dh = lerp(0.42, 0.98, qDia) * H;
-      ctx.save();
-      ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = 3;
-      ctx.shadowColor = "rgba(255,255,255,.8)"; ctx.shadowBlur = 6 * (1 - qDia);
+      const dw = lerp(0.24, 0.68, qDia) * W, dh = lerp(0.34, 0.98, qDia) * H;
       ctx.beginPath();
       ctx.moveTo(cx, cy - dh / 2); ctx.lineTo(cx + dw / 2, cy);
       ctx.lineTo(cx, cy + dh / 2); ctx.lineTo(cx - dw / 2, cy); ctx.closePath();
-      ctx.stroke(); ctx.restore();
+      ctx.stroke();
     }
-    // 文字 4.75s 起自中心向两侧展开，位于中央菱形内
-    const qText = clamp01((ts - 4.75) / 1.0);
+    const qText = clamp01((ts - 4.9) / 0.9);
     if (qText > 0 && texts.cloudLine) {
       ctx.save(); ctx.beginPath();
       ctx.rect(cx - W * 0.32 * qText, H * 0.42, W * 0.64 * qText, H * 0.2); ctx.clip();
