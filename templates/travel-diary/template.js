@@ -158,30 +158,46 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     const shown = title.slice(0, Math.ceil(title.length * clamp01((p - 0.68) / 0.28)));
     text(ctx, shown, W / 2, H * 0.52, H * 0.11, "#fff", "Georgia,serif", 1, 2);
   } else if (i === 1) {
-    // X 形：上下先现，左右黑三角依次退场补齐，再上下黑三角补齐
+    // X 形逐帧：左右黑菱形快速退场 → 上下黑三角收缩 → 菱形框线展开 → 文字中心展开
     const cx = W / 2, cy = H / 2;
     full(1, 1.05);
     ctx.fillStyle = "#000";
-    const qL = easeInOutCubic(clamp01(p / 0.35));
-    const qR = easeInOutCubic(clamp01((p - 0.15) / 0.35));
-    const qCap = easeInOutCubic(clamp01((p - 0.5) / 0.3));
-    // 左右黑三角：尖端从中心向两侧退
+    const qL = easeInOutCubic(clamp01(p / 0.16));
+    const qR = easeInOutCubic(clamp01((p - 0.04) / 0.18));
     const apexL = lerp(cx, -W * 0.05, qL), apexR = lerp(cx, W * 1.05, qR);
     ctx.beginPath(); poly(ctx, [[0, 0], [apexL, cy], [0, H]]); ctx.fill();
     ctx.beginPath(); poly(ctx, [[W, 0], [apexR, cy], [W, H]]); ctx.fill();
-    // 上下黑三角：底边在上下边缘中心，尖端向内，随后收缩消失
-    const capW = W * 0.07 * (1 - qCap), capH = H * 0.14 * (1 - qCap);
+    // 上下黑三角（位于上下半区中心，尖朝中心）
+    const qCap = easeInOutCubic(clamp01((p - 0.18) / 0.22));
+    const capW = W * 0.055 * (1 - qCap), capH = H * 0.11 * (1 - qCap);
     if (capW > 1) {
-      ctx.beginPath(); poly(ctx, [[cx - capW, 0], [cx + capW, 0], [cx, capH]]); ctx.fill();
-      ctx.beginPath(); poly(ctx, [[cx - capW, H], [cx + capW, H], [cx, H - capH]]); ctx.fill();
+      ctx.beginPath(); poly(ctx, [[cx - capW, H * 0.36], [cx + capW, H * 0.36], [cx, H * 0.36 - capH]]); ctx.fill();
+      ctx.beginPath(); poly(ctx, [[cx - capW, H * 0.64], [cx + capW, H * 0.64], [cx, H * 0.64 + capH]]); ctx.fill();
     }
-    // X 对角线 + 菱形框线
+    // X 对角线
     ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
-    ctx.moveTo(cx, H * 0.02); ctx.lineTo(W * 0.98, cy); ctx.lineTo(cx, H * 0.98); ctx.lineTo(W * 0.02, cy); ctx.closePath();
     ctx.stroke();
-    text(ctx, texts.cloudLine, cx, H * 0.8, H * 0.05, "#fff", SERIF_CN, clamp01((p - 0.62) / 0.25), 4);
+    // 上下菱形框线从小展开
+    const qDia = easeInOutCubic(clamp01((p - 0.3) / 0.35));
+    if (qDia > 0) {
+      const dw = lerp(W * 0.03, W * 0.5, qDia), dh = lerp(H * 0.05, H * 0.5, qDia);
+      ctx.beginPath();
+      for (const yy of [H * 0.25, H * 0.75]) {
+        ctx.moveTo(cx, yy - dh / 2); ctx.lineTo(cx + dw / 2, yy);
+        ctx.lineTo(cx, yy + dh / 2); ctx.lineTo(cx - dw / 2, yy); ctx.closePath();
+      }
+      ctx.stroke();
+    }
+    // 文字从中心向两侧展开
+    const qText = clamp01((p - 0.58) / 0.3);
+    if (qText > 0 && texts.cloudLine) {
+      ctx.save(); ctx.beginPath();
+      ctx.rect(cx - W * 0.5 * qText, H * 0.68, W * qText, H * 0.24); ctx.clip();
+      text(ctx, texts.cloudLine, cx, H * 0.8, H * 0.05, "#fff", SERIF_CN, 1, 4);
+      ctx.restore();
+    }
   } else if (i === 2) {
     // 日照金山快闪推镜 + 白闪
     full(2, lerp(1.18, 1.02, easeOutCubic(p)));
