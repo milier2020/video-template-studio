@@ -127,55 +127,53 @@ travelDiary.render = function render(ctx, t, state, W, H) {
   const full = (idx, zoom = 1) => drawSlotFull(ctx, travelDiary, state, idx, W, H, zoom);
 
   if (i === 0) {
-    // 多个菱形依次出现 → 逆时针旋转展开成斜条 → 回正为竖条拼合全幅 + 标题
-    const n = 6, slantMax = W * 0.055;
+    // 6 个菱形逐个出现 → 逆时针旋转展开成斜条 → 回正竖条拼合 + 标题
+    const n = 6;
     for (let k = 0; k < n; k++) {
       const cx = W * (k + 0.5) / n, cy = H * 0.5, halfW = W / n / 2;
-      const pop = easeOutCubic(clamp01(p / 0.28 * n - k * 0.55)); // 菱形逐个出现
+      const pop = easeOutCubic(clamp01(p / 0.3 * n - k * 0.6));
       if (pop <= 0) continue;
-      const rot = easeInOutCubic(clamp01((p - 0.3) / 0.35)); // 逆时针旋转展开
-      const straight = easeInOutCubic(clamp01((p - 0.68) / 0.22)); // 回正
-      const halfH = lerp(H * 0.09 * pop, H * 0.62, rot);
-      const hw = lerp(halfW * 0.55 * pop, halfW + 1, rot);
-      const slant = slantMax * rot * (1 - straight);
-      // 菱形(上下尖)旋转后成为斜平行四边形条
-      const tip = lerp(1, 0.12, rot); // 尖角收平程度
+      const rot = easeInOutCubic(clamp01((p - 0.32) / 0.33));
+      const straight = easeInOutCubic(clamp01((p - 0.7) / 0.2));
+      const slant = W * 0.045 * rot * (1 - straight);
+      const dHW = halfW * pop, dHH = H * 0.19 * pop; // 菱形半宽/半高
+      const pHH = H * 0.56; // 斜条半高
+      // 顶点从菱形插值到平行四边形（逆时针：顶边左移、底边右移）
+      const mix = (a, b) => lerp(a, b, rot);
       const pts = [
-        [cx - hw + slant, cy - halfH], [cx + hw * tip + slant, cy - halfH * (0.35 + 0.65 * rot)],
-        [cx + hw - slant, cy + halfH], [cx - hw * tip - slant, cy + halfH * (0.35 + 0.65 * rot)],
+        [mix(cx, cx - halfW - slant), mix(cy - dHH, cy - pHH)],
+        [mix(cx + dHW, cx + halfW - slant), mix(cy, cy - pHH)],
+        [mix(cx, cx + halfW + slant), mix(cy + dHH, cy + pHH)],
+        [mix(cx - dHW, cx - halfW + slant), mix(cy, cy + pHH)],
       ];
-      // 旋转初期保持菱形四尖
-      if (rot < 0.02) pts.splice(0, 4, [cx, cy - halfH], [cx + hw, cy], [cx, cy + halfH], [cx - hw, cy]);
       clipDraw(ctx, () => poly(ctx, pts), () => full(0, 1.04));
-      if (rot > 0.5) {
+      if (rot > 0.6) {
         ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(cx - hw + slant, cy - halfH); ctx.lineTo(cx - hw - slant, cy + halfH); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - halfW - slant, 0); ctx.lineTo(cx - halfW + slant, H);
+        ctx.stroke();
       }
     }
     const title = texts.title || "";
-    const shown = title.slice(0, Math.ceil(title.length * clamp01((p - 0.66) / 0.3)));
+    const shown = title.slice(0, Math.ceil(title.length * clamp01((p - 0.68) / 0.28)));
     text(ctx, shown, W / 2, H * 0.52, H * 0.11, "#fff", "Georgia,serif", 1, 2);
   } else if (i === 1) {
-    // X 形：先上下三角，再左右补齐，最后上下菱形缺口补齐
+    // X 形：上下先现，左右黑三角依次退场补齐，再上下黑三角补齐
     const cx = W / 2, cy = H / 2;
-    const qSide = easeInOutCubic(clamp01(p / 0.4)); // 左右补齐
-    const qCap = easeInOutCubic(clamp01((p - 0.4) / 0.35)); // 上下补齐
-    // 上下三角（始终在）
-    clipDraw(ctx, () => poly(ctx, [[0, 0], [W, 0], [cx, cy]]), () => full(1, 1.05));
-    clipDraw(ctx, () => poly(ctx, [[0, H], [W, H], [cx, cy]]), () => full(1, 1.05));
-    // 左右三角向中心补齐
-    const lx = lerp(0, cx, qSide), rx = lerp(W, cx, qSide);
-    if (qSide > 0) {
-      clipDraw(ctx, () => poly(ctx, [[0, 0], [lx, cy], [0, H]]), () => full(1, 1.05));
-      clipDraw(ctx, () => poly(ctx, [[W, 0], [rx, cy], [W, H]]), () => full(1, 1.05));
-    }
-    // 上下中心菱形缺口（黑）随 qCap 收缩补齐
-    const dw = W * 0.09 * (1 - qCap), dh = H * 0.16 * (1 - qCap);
-    if (dw > 1) {
-      ctx.fillStyle = "#000";
-      for (const yy of [H * 0.18, H * 0.82]) {
-        ctx.beginPath(); poly(ctx, [[cx, yy - dh], [cx + dw, yy], [cx, yy + dh], [cx - dw, yy]]); ctx.fill();
-      }
+    full(1, 1.05);
+    ctx.fillStyle = "#000";
+    const qL = easeInOutCubic(clamp01(p / 0.35));
+    const qR = easeInOutCubic(clamp01((p - 0.15) / 0.35));
+    const qCap = easeInOutCubic(clamp01((p - 0.5) / 0.3));
+    // 左右黑三角：尖端从中心向两侧退
+    const apexL = lerp(cx, -W * 0.05, qL), apexR = lerp(cx, W * 1.05, qR);
+    ctx.beginPath(); poly(ctx, [[0, 0], [apexL, cy], [0, H]]); ctx.fill();
+    ctx.beginPath(); poly(ctx, [[W, 0], [apexR, cy], [W, H]]); ctx.fill();
+    // 上下黑三角：底边在上下边缘中心，尖端向内，随后收缩消失
+    const capW = W * 0.07 * (1 - qCap), capH = H * 0.14 * (1 - qCap);
+    if (capW > 1) {
+      ctx.beginPath(); poly(ctx, [[cx - capW, 0], [cx + capW, 0], [cx, capH]]); ctx.fill();
+      ctx.beginPath(); poly(ctx, [[cx - capW, H], [cx + capW, H], [cx, H - capH]]); ctx.fill();
     }
     // X 对角线 + 菱形框线
     ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3;
@@ -183,7 +181,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
     ctx.moveTo(cx, H * 0.02); ctx.lineTo(W * 0.98, cy); ctx.lineTo(cx, H * 0.98); ctx.lineTo(W * 0.02, cy); ctx.closePath();
     ctx.stroke();
-    text(ctx, texts.cloudLine, cx, H * 0.8, H * 0.05, "#fff", SERIF_CN, clamp01((p - 0.6) / 0.25), 4);
+    text(ctx, texts.cloudLine, cx, H * 0.8, H * 0.05, "#fff", SERIF_CN, clamp01((p - 0.62) / 0.25), 4);
   } else if (i === 2) {
     // 日照金山快闪推镜 + 白闪
     full(2, lerp(1.18, 1.02, easeOutCubic(p)));
