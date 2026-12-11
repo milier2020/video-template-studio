@@ -44,7 +44,7 @@ export const travelDiary = {
   ],
 };
 
-const BOUNDS = [0, 3, 6, 8, 11, 14, 17, 19.5, 22, 25, 27, 29.5, 32];
+const BOUNDS = [0, 2.45, 6, 8, 11, 14, 17, 19.5, 22, 25, 27, 29.5, 32];
 const LABELS = ["菱形开场", "X框云海", "日照金山", "九宫格城堡", "九宫格公路", "拱形竖窗",
   "斜切云海", "横条风车", "矩形框拼合", "斜切三联", "木屋拍立得", "雪顶鎏金"];
 export const SEGMENTS = LABELS.map((label, i) => ({
@@ -162,13 +162,13 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     const cx = W / 2, cy = H / 2;
     full(1, 1.05);
     ctx.fillStyle = "#000";
-    const qL = easeInOutCubic(clamp01(p / 0.16));
-    const qR = easeInOutCubic(clamp01((p - 0.04) / 0.18));
+    const qL = easeInOutCubic(clamp01(p / 0.2));
+    const qR = easeInOutCubic(clamp01((p - 0.03) / 0.2));
     const apexL = lerp(cx, -W * 0.05, qL), apexR = lerp(cx, W * 1.05, qR);
     ctx.beginPath(); poly(ctx, [[0, 0], [apexL, cy], [0, H]]); ctx.fill();
     ctx.beginPath(); poly(ctx, [[W, 0], [apexR, cy], [W, H]]); ctx.fill();
     // 上下黑三角（位于上下半区中心，尖朝中心）
-    const qCap = easeInOutCubic(clamp01((p - 0.18) / 0.22));
+    const qCap = easeInOutCubic(clamp01((p - 0.2) / 0.2));
     const capW = W * 0.055 * (1 - qCap), capH = H * 0.11 * (1 - qCap);
     if (capW > 1) {
       ctx.beginPath(); poly(ctx, [[cx - capW, H * 0.36], [cx + capW, H * 0.36], [cx, H * 0.36 - capH]]); ctx.fill();
@@ -180,7 +180,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     ctx.moveTo(0, 0); ctx.lineTo(W, H); ctx.moveTo(W, 0); ctx.lineTo(0, H);
     ctx.stroke();
     // 上下菱形框线从小展开
-    const qDia = easeInOutCubic(clamp01((p - 0.3) / 0.35));
+    const qDia = easeInOutCubic(clamp01((p - 0.35) / 0.3));
     if (qDia > 0) {
       const dw = lerp(W * 0.03, W * 0.5, qDia), dh = lerp(H * 0.05, H * 0.5, qDia);
       ctx.beginPath();
@@ -191,7 +191,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.stroke();
     }
     // 文字从中心向两侧展开
-    const qText = clamp01((p - 0.58) / 0.3);
+    const qText = clamp01((p - 0.6) / 0.28);
     if (qText > 0 && texts.cloudLine) {
       ctx.save(); ctx.beginPath();
       ctx.rect(cx - W * 0.5 * qText, H * 0.68, W * qText, H * 0.24); ctx.clip();
