@@ -145,3 +145,8 @@ AGENTS.md                   给 AI Agent 的快速入口（地图/命令/红线�
 
 代码采用 [MIT](LICENSE) 许可证（© 2026 milier2020）。
 第三方库与素材各自遵循其许可证（见上），不随本仓库 MIT 授权。
+
+## 社区与开源协议
+
+- **社区交流**：[LINUX DO](https://linux.do/)
+- **开源协议**：[MIT](LICENSE)
