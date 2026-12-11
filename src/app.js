@@ -338,7 +338,7 @@ async function seekVideosTo(t) {
     const done = () => { v.removeEventListener("seeked", done); resolve(); };
     v.addEventListener("seeked", done);
     v.currentTime = target;
-    setTimeout(done, 120); // seek 卡住时不阻塞导出
+    setTimeout(done, 1500); // seek 卡住时不阻塞导出
   })));
 }
 
