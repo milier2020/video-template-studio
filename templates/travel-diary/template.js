@@ -44,7 +44,7 @@ export const travelDiary = {
   ],
 };
 
-const BOUNDS = [0, 2.45, 6, 8, 11, 14, 17, 18.1, 20.6, 23.1, 25.1, 27.6, 32];
+const BOUNDS = [0, 2.45, 6, 8, 11, 14, 17, 19, 21.5, 23.5, 25.5, 27.6, 32];
 const LABELS = ["菱形开场", "X框云海", "日照金山", "九宫格城堡", "九宫格公路", "拱形竖窗",
   "斜切云海", "横条风车", "矩形框拼合", "斜切三联", "木屋拍立得", "雪顶鎏金"];
 export const SEGMENTS = LABELS.map((label, i) => ({
@@ -302,16 +302,17 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     }
     if (p > 0.75) { ctx.globalAlpha = (p - 0.75) / 0.25; full(5); ctx.globalAlpha = 1; }
   } else if (i === 6) {
-    // 图7（原片约15.0–15.5s）：4 个平行四边形自左向右依次拼合，
+    // 图7：4 个平行四边形交替自上而下 / 自下而上进入拼合，
     // 斜边向右上倾、细黑缝分隔，同一张图连续贯穿，拼满后停留。
     const n = 4, slant = W * 0.085, colW = (W + slant * 2) / n;
     for (let k = 0; k < n; k++) {
-      const q = easeInOutCubic(clamp01(p * 3.2 - k * 0.55));
+      const q = easeInOutCubic(clamp01(p * 2.2 - k * 0.35));
       if (q <= 0) continue;
-      const x0 = colW * k - slant - (1 - q) * colW, w = colW;
+      const x0 = colW * k - slant, w = colW;
+      const dy = (k % 2 === 0 ? -1 : 1) * (1 - q) * H;
       clipDraw(ctx, () => poly(ctx, [
-        [x0 + slant, 0], [x0 + w + slant, 0],
-        [x0 + w - slant, H], [x0 - slant, H],
+        [x0 + slant, dy], [x0 + w + slant, dy],
+        [x0 + w - slant, H + dy], [x0 - slant, H + dy],
       ]), () => full(6, 1.02));
       if (q >= 1 && k < n - 1) {
         ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
