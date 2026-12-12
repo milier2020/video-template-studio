@@ -30,7 +30,20 @@ var version = "dev"
 const updateRepo = "milier2020/video-template-studio"
 
 // serverListener 供自升级重启时先释放端口，避免新进程顺延到下一个端口。
-var serverListener net.Listener
+var serverListener, serverListener6 net.Listener
+
+// startupExe 是进程启动时的自身路径。自升级会把运行中的 exe 改名为 .old，
+// Windows 下此后 os.Executable() 返回 .old 路径，重启会误启旧版，故启动时先记下。
+var startupExe string
+
+func init() {
+	if exe, err := os.Executable(); err == nil {
+		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
+			exe = resolved
+		}
+		startupExe = strings.TrimSuffix(exe, ".old")
+	}
+}
 
 //go:embed index.html src templates vendor
 var assets embed.FS
@@ -203,7 +216,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, "%d 起 100 个端口都被占用，请用 --port 指定其它端口\n", *port)
 		os.Exit(1)
 	}
-	serverListener = ln
+	serverListener, serverListener6 = ln, ln6
 	if !explicitPort {
 		writeLockPort(*port)
 	}
@@ -439,11 +452,13 @@ func handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		// VTS_RESTARTED 让新进程不再重复打开浏览器标签页。
 		if serverListener != nil {
 			_ = serverListener.Close()
-			time.Sleep(100 * time.Millisecond)
 		}
-		exe, err := os.Executable()
-		if err == nil {
-			cmd := exec.Command(exe, os.Args[1:]...)
+		if serverListener6 != nil {
+			_ = serverListener6.Close()
+		}
+		time.Sleep(300 * time.Millisecond)
+		if startupExe != "" {
+			cmd := exec.Command(startupExe, os.Args[1:]...)
 			cmd.Env = append(os.Environ(), "VTS_RESTARTED=1")
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 			_ = cmd.Start()
