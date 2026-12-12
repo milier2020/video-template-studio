@@ -335,7 +335,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     }
   } else if (i === 8) {
     // 5 个矩形无重叠拼合（风车式分区，四侧窄条）：自左下角起顺时针依次
-    // 显示，分别从下侧、左侧、上侧、右侧移入；中间矩形大小不变、淡入带制作字。
+    // 显示，分别从下侧、左侧、上侧、右侧移入；中间矩形放大带制作字（时长为单个四侧动画四倍，与第一个同时开始、与最后一个同时结束）。
     const rects = [
       { r: [0, .24, .24, .76], dx: 0, dy: 1 },
       { r: [0, 0, .76, .24], dx: -1, dy: 0 },
@@ -351,16 +351,17 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
       ctx.strokeRect(x, y, w, h);
     });
-    const cq = clamp01((p - 0.58) / 0.3);
+    const cq = easeInOutCubic(clamp01(p / ((1 + 3 * 0.38) / 2.4)));
     if (cq > 0) {
-      const x = W * 0.24, y = H * 0.24, w = W * 0.52, h = H * 0.52;
-      ctx.save(); ctx.globalAlpha = cq;
+      const w = W * 0.52 * cq, h = H * 0.52 * cq;
+      const x = W / 2 - w / 2, y = H / 2 - h / 2;
+      ctx.save(); ctx.globalAlpha = Math.min(1, cq * 2);
       clipDraw(ctx, () => ctx.rect(x, y, w, h), () => full(8, 1.05));
       ctx.fillStyle = "rgba(0,0,0,.45)"; ctx.fillRect(x, y, w, h);
       ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
       ctx.strokeRect(x, y, w, h);
       ctx.restore();
-      text(ctx, texts.produce, W / 2, H / 2, H * 0.06, "#fff", "Georgia,serif", cq, 3);
+      text(ctx, texts.produce, W / 2, H / 2, H * 0.06 * cq, "#fff", "Georgia,serif", cq, 3);
     }
   } else if (i === 9) {
     // 斜切三联：两侧湖山，中间剪影落日展开
