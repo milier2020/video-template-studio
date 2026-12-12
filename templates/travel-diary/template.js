@@ -27,7 +27,7 @@ export const travelDiary = {
     slot("img04", "图 4 · 湖边城堡", "九宫格城堡", "九宫格逐格拼合，主体居中"),
     slot("img05", "图 5 · 雪原公路", "九宫格公路", "九宫格切换，公路横贯画面"),
     slot("img06", "图 6 · 湖面雪山", "拱形竖窗", "拱形竖窗拼合，倒影完整"),
-    slot("img07", "图 7 · 云海航拍", "斜切云海", "斜切条带扫过"),
+    slot("img07", "图 7 · 云海航拍", "斜切云海", "4 个平行四边形自左向右拼合"),
     slot("img08", "图 8 · 风车云海", "横条风车", "横条拼合，风车居中"),
     slot("img09", "图 9 · 雪山湖公路", "矩形框拼合", "矩形框拼合"),
     slot("img10", "图 10 · 落日剪影", "斜切三联", "斜切三联，剪影居中"),
@@ -44,7 +44,7 @@ export const travelDiary = {
   ],
 };
 
-const BOUNDS = [0, 2.45, 6, 8, 11, 14, 17, 19.5, 22, 25, 27, 29.5, 32];
+const BOUNDS = [0, 2.45, 6, 8, 11, 14, 17, 18.1, 20.6, 23.1, 25.1, 27.6, 32];
 const LABELS = ["菱形开场", "X框云海", "日照金山", "九宫格城堡", "九宫格公路", "拱形竖窗",
   "斜切云海", "横条风车", "矩形框拼合", "斜切三联", "木屋拍立得", "雪顶鎏金"];
 export const SEGMENTS = LABELS.map((label, i) => ({
@@ -302,16 +302,22 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     }
     if (p > 0.75) { ctx.globalAlpha = (p - 0.75) / 0.25; full(5); ctx.globalAlpha = 1; }
   } else if (i === 6) {
-    // 斜切条带扫过云海
-    const n = 5, slant = W * 0.09;
+    // 图7（原片约15.0–15.5s）：4 个平行四边形自左向右依次拼合，
+    // 斜边向右上倾、细黑缝分隔，同一张图连续贯穿，拼满后停留。
+    const n = 4, slant = W * 0.085, colW = (W + slant * 2) / n;
     for (let k = 0; k < n; k++) {
-      const q = easeInOutCubic(clamp01(p * 1.7 - k * 0.13));
-      const x0 = (W / n) * k - W * 0.1 + (1 - q) * -W * 0.35;
-      const w = W / n + W * 0.12;
-      clipDraw(ctx, () => poly(ctx, [[x0 + slant, 0], [x0 + w + slant, 0], [x0 + w - slant, H], [x0 - slant, H]]),
-        () => full(6, 1.05));
-      ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x0 + w + slant, 0); ctx.lineTo(x0 + w - slant, H); ctx.stroke();
+      const q = easeInOutCubic(clamp01(p * 3.2 - k * 0.55));
+      if (q <= 0) continue;
+      const x0 = colW * k - slant - (1 - q) * colW, w = colW;
+      clipDraw(ctx, () => poly(ctx, [
+        [x0 + slant, 0], [x0 + w + slant, 0],
+        [x0 + w - slant, H], [x0 - slant, H],
+      ]), () => full(6, 1.02));
+      if (q >= 1 && k < n - 1) {
+        ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
+        ctx.beginPath();
+        ctx.moveTo(x0 + colW + slant, 0); ctx.lineTo(x0 + colW - slant, H); ctx.stroke();
+      }
     }
   } else if (i === 7) {
     // 横条交错拼合风车云海
