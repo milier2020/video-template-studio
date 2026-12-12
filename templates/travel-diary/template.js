@@ -334,8 +334,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
   } else if (i === 8) {
-    // 5 个矩形无重叠拼合（风车式分区，四侧窄条）：自左下角起顺时针依次
-    // 显示，分别从下侧、左侧、上侧、右侧移入；中间矩形放大带制作字（时长为单个四侧动画四倍，与第一个同时开始、与最后一个同时结束）。
+    // 5 个矩形无重叠拼合（风车式分区，四侧窄条）：5 个动画同时执行：四侧分别从下侧、左侧、上侧、右侧移入，中间矩形同步放大带制作字。
     const rects = [
       { r: [0, .24, .24, .76], dx: 0, dy: 1 },
       { r: [0, 0, .76, .24], dx: -1, dy: 0 },
@@ -343,7 +342,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       { r: [.24, .76, .76, .24], dx: 1, dy: 0 },
     ];
     rects.forEach(({ r: [rx, ry, rw, rh], dx, dy }, k) => {
-      const q = easeInOutCubic(clamp01(p * 6.154 - k));
+      const q = easeInOutCubic(clamp01(p / 0.65));
       if (q <= 0) return;
       const x = rx * W + dx * (1 - q) * W, y = ry * H + dy * (1 - q) * H;
       const w = rw * W, h = rh * H;
