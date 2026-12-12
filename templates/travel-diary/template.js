@@ -241,7 +241,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     }
     // 中央菱形扩张：半宽约 13.5%W 起、每秒 +16.5%W（半高按斜带坡度同比），
     // 约每 0.75s 一道新菱形跟上（5.8s 时外道约 16%/84%W、内道约 29%/71%W）
-    for (let k = 0; k < 2; k++) {
+    for (let k = 0; k < 1; k++) {
       const age = ts - (4.6 + k * 0.75);
       if (age <= 0) continue;
       const hwFrac = 0.135 + 0.175 * age;
