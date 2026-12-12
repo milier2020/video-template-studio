@@ -122,7 +122,9 @@ travelDiary.render = function render(ctx, t, state, W, H) {
   const loc = locateSegment(t, state);
   if (!loc) { black(ctx, W, H); return; }
   const i = loc.index, p = loc.progress;
-  const texts = state.texts || {};
+  const rawTexts = state.texts || {};
+  const texts = Object.fromEntries(Object.entries(rawTexts).map(([k, v]) =>
+    [k, rawTexts[k + "Hidden"] ? "" : v]));
   black(ctx, W, H);
   const full = (idx, zoom = 1) => drawSlotFull(ctx, travelDiary, state, idx, W, H, zoom);
 
