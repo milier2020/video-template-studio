@@ -343,7 +343,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       { r: [.24, .76, .76, .24], dx: 1, dy: 0 },
     ];
     rects.forEach(({ r: [rx, ry, rw, rh], dx, dy }, k) => {
-      const q = easeInOutCubic(clamp01(p * 2.4 - k * 0.38));
+      const q = easeInOutCubic(clamp01(p * 4.484 - k));
       if (q <= 0) return;
       const x = rx * W + dx * (1 - q) * W, y = ry * H + dy * (1 - q) * H;
       const w = rw * W, h = rh * H;
