@@ -334,16 +334,33 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
     }
   } else if (i === 8) {
-    // 矩形框拼合 + 制作字
-    const rects = [[0, 0, .62, .55], [.62, 0, .38, .4], [0, .55, .45, .45], [.45, .4, .55, .6]];
-    rects.forEach(([rx, ry, rw, rh], k) => {
-      const q = easeOutCubic(clamp01(p * 1.9 - k * 0.16));
+    // 5 个矩形拼合：自左下角起顺时针依次显示（左下→左上→右上→右下），
+    // 分别从下侧、左侧、上侧、右侧移入；中间矩形最后放大显示并带制作字。
+    const rects = [
+      { r: [0, .52, .36, .48], dx: 0, dy: 1 },
+      { r: [0, 0, .64, .52], dx: -1, dy: 0 },
+      { r: [.64, 0, .36, .64], dx: 0, dy: -1 },
+      { r: [.36, .64, .64, .36], dx: 1, dy: 0 },
+    ];
+    rects.forEach(({ r: [rx, ry, rw, rh], dx, dy }, k) => {
+      const q = easeInOutCubic(clamp01(p * 2.4 - k * 0.38));
       if (q <= 0) return;
-      const x = rx * W, y = ry * H, w = rw * W, h = rh * H;
-      clipDraw(ctx, () => ctx.rect(x + w * (1 - q) / 2, y + h * (1 - q) / 2, w * q, h * q), () => full(8));
-      ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 3; ctx.strokeRect(x, y, w, h);
+      const x = rx * W + dx * (1 - q) * W, y = ry * H + dy * (1 - q) * H;
+      const w = rw * W, h = rh * H;
+      clipDraw(ctx, () => ctx.rect(x, y, w, h), () => full(8, 1.02));
+      ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
+      ctx.strokeRect(x, y, w, h);
     });
-    text(ctx, texts.produce, W / 2, H / 2, H * 0.06, "#fff", "Georgia,serif", clamp01((p - 0.55) / 0.25), 3);
+    const cq = easeOutCubic(clamp01((p - 0.58) / 0.32));
+    if (cq > 0) {
+      const w = W * 0.46 * cq, h = H * 0.42 * cq;
+      const x = W / 2 - w / 2, y = H / 2 - h / 2;
+      clipDraw(ctx, () => ctx.rect(x, y, w, h), () => full(8, lerp(1.35, 1.05, cq)));
+      ctx.fillStyle = `rgba(0,0,0,${0.45 * cq})`; ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
+      ctx.strokeRect(x, y, w, h);
+      text(ctx, texts.produce, W / 2, H / 2, H * 0.06 * cq, "#fff", "Georgia,serif", cq, 3);
+    }
   } else if (i === 9) {
     // 斜切三联：两侧湖山，中间剪影落日展开
     const q = easeInOutCubic(clamp01(p / 0.6));
