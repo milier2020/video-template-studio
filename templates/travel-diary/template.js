@@ -132,8 +132,8 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     // 原片 0–2.45s：菱形逐个出现（中→左→右）→ 扩张旋转成斜条 → 回正竖条拼合，
     // 标题自 1.42s 起逐字打出（高瘦衬线、左对齐）。
     const ts = p * 2.45;
-    const n = 6;
-    const starts = [0.31, 0.5, 0.18, 0.05, 0.57, 0.64];
+    const n = 5;
+    const starts = [0.31, 0.5, 0.18, 0.05, 0.57];
     for (let k = 0; k < n; k++) {
       const pop = easeOutCubic(clamp01((ts - starts[k]) / 0.18));
       if (pop <= 0) continue;
