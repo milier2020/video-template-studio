@@ -343,7 +343,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       { r: [.24, .76, .76, .24], dx: 1, dy: 0 },
     ];
     rects.forEach(({ r: [rx, ry, rw, rh], dx, dy }, k) => {
-      const q = easeInOutCubic(clamp01(p * 4.484 - k));
+      const q = easeInOutCubic(clamp01(p * 6.154 - k));
       if (q <= 0) return;
       const x = rx * W + dx * (1 - q) * W, y = ry * H + dy * (1 - q) * H;
       const w = rw * W, h = rh * H;
@@ -351,7 +351,7 @@ travelDiary.render = function render(ctx, t, state, W, H) {
       ctx.strokeStyle = "rgba(0,0,0,.9)"; ctx.lineWidth = Math.max(2, H * 0.004);
       ctx.strokeRect(x, y, w, h);
     });
-    const cq = easeInOutCubic(clamp01(p / ((1 + 3 * 0.38) / 2.4)));
+    const cq = easeInOutCubic(clamp01(p / 0.65));
     if (cq > 0) {
       const w = W * 0.52 * cq, h = H * 0.52 * cq;
       const x = W / 2 - w / 2, y = H / 2 - h / 2;
