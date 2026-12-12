@@ -25,6 +25,7 @@ MODULES = [
     ("src/exporter.js", "__exporter"),
     ("templates/sunset-2026/template.js", "__sunset2026"),
     ("templates/wen-chen-yuan/template.js", "__wenChenYuan"),
+    ("templates/travel-diary/template.js", "__travelDiary"),
     ("templates/registry.js", "__registry"),
     ("src/app.js", None),  # entry, no exports
 ]
@@ -36,6 +37,7 @@ PATH2VAR = {
     "src/exporter.js": "__exporter",
     "templates/sunset-2026/template.js": "__sunset2026",
     "templates/wen-chen-yuan/template.js": "__wenChenYuan",
+    "templates/travel-diary/template.js": "__travelDiary",
     "templates/registry.js": "__registry",
 }
 
@@ -62,6 +64,9 @@ def transform(rel):
     src = src.replace("templates/sunset-2026/assets/poster.jpg", "assets/sunset-cover.jpg")
     src = src.replace("templates/wen-chen-yuan/assets/defaults/", "assets/wen-chen-yuan-")
     src = src.replace("templates/wen-chen-yuan/assets/cover.jpg", "assets/wen-chen-yuan-cover.jpg")
+    src = src.replace("templates/travel-diary/assets/defaults/", "assets/travel-diary-")
+    src = src.replace("templates/travel-diary/assets/cover.jpg", "assets/travel-diary-cover.jpg")
+    src = src.replace("templates/travel-diary/assets/poster.jpg", "assets/travel-diary-cover.jpg")
     imports = []  # (names, var)
     def grab_import(m):
         # `Muxer as Mp4Muxer` -> destructuring alias `Muxer: Mp4Muxer`
@@ -108,7 +113,7 @@ html = html.replace(
     '<script type="module" src="src/app.js"></script>',
     "<script>\n" + bundle + "\n</script>")
 assert 'type="module"' not in html and 'src="src/' not in html
-assert "templates/sunset-2026/assets" not in html and "templates/wen-chen-yuan/assets" not in html
+assert "templates/sunset-2026/assets" not in html and "templates/wen-chen-yuan/assets" not in html and "templates/travel-diary/assets" not in html
 
 header = (f"<!-- 由仓库 video-template-studio（commit {commit}）机械打包生成，请勿手改本文件；"
           "改动只改仓库，再运行 tools/build-space.py 重新打包同步空间。打包仅做：内联 CSS/GSAP/muxer、"
@@ -130,5 +135,8 @@ for i in range(1, 20):
 shutil.copy(REPO / "templates/wen-chen-yuan/assets/cover.jpg", assets / "wen-chen-yuan-cover.jpg")
 for i in range(1, 11):
     shutil.copy(REPO / f"templates/wen-chen-yuan/assets/defaults/img{i:02d}.jpg", assets / f"wen-chen-yuan-img{i:02d}.jpg")
+shutil.copy(REPO / "templates/travel-diary/assets/cover.jpg", assets / "travel-diary-cover.jpg")
+for i in range(1, 13):
+    shutil.copy(REPO / f"templates/travel-diary/assets/defaults/img{i:02d}.jpg", assets / f"travel-diary-img{i:02d}.jpg")
 print("commit", commit, "index.html bytes", len(html.encode()))
 print(sorted(p.name for p in assets.iterdir()))

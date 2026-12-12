@@ -2,8 +2,9 @@
 // 完整规范见 docs/TEMPLATE_GUIDE.md。
 import { sunset2026 } from "./sunset-2026/template.js";
 import { wenChenYuan } from "./wen-chen-yuan/template.js";
+import { travelDiary } from "./travel-diary/template.js";
 
-export const templates = [sunset2026, wenChenYuan];
+export const templates = [sunset2026, wenChenYuan, travelDiary];
 
 export function getTemplate(id) {
   return templates.find((t) => t.id === id) || templates[0];
