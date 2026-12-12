@@ -163,11 +163,11 @@ travelDiary.render = function render(ctx, t, state, W, H) {
     const shown = title.slice(0, Math.ceil(title.length * clamp01((ts - 1.38) / 0.78)));
     if (shown) {
       ctx.save();
-      ctx.translate(W * 0.315, H * 0.52); ctx.scale(0.55, 1);
+      ctx.translate(W / 2, H * 0.52); ctx.scale(0.55, 1);
       ctx.font = `600 ${H * 0.24}px Georgia, 'Times New Roman', serif`;
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
       ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = H * 0.02;
-      ctx.fillStyle = "#fff"; ctx.fillText(shown, 0, 0);
+      ctx.fillStyle = "#fff"; ctx.fillText(shown, -ctx.measureText(title).width / 2, 0);
       ctx.restore();
     }
   } else if (i === 1) {
