@@ -333,7 +333,7 @@ function slotCard(slot) {
 // 这里用 rAF 持续滚动：找锚点元素的可滚动祖先（找不到用页面），
 // 指针进入容器上下 80px 边缘区开始滚，越靠近边缘越快（4~16px/帧）。
 // 滚动后回调 onTick 让拖动逻辑按新位置重算落点；拖动中滚轮手动转发到容器。
-function createDragAutoScroll(anchor, onTick) {
+function createDragAutoScroll(anchor, onTick, getBounds) {
   const EDGE = 80, MIN_SPEED = 4, MAX_SPEED = 16;
   let pointer = null, raf = 0, stopped = false;
   const scrollers = () => {
@@ -346,10 +346,45 @@ function createDragAutoScroll(anchor, onTick) {
     list.push(document.scrollingElement);
     return list;
   };
+  // 钳制范围：第一个元素顶部对齐容器内容顶部、最后一个元素底部对齐容器内容底部，
+  // 到界后不再继续滚（否则向上会滚到列表上方的内容）。宽屏容器是 .controls
+  //（padding 16），手机端是页面（padding 0），两种都按实际 rect/padding 算。
+  const scrollRange = (el) => {
+    const b = getBounds?.();
+    if (!b?.first || !b?.last) return null;
+    const isDoc = el === document.scrollingElement;
+    const rect = isDoc ? { top: 0 } : el.getBoundingClientRect();
+    const cs = isDoc ? null : getComputedStyle(el);
+    const padT = cs ? parseFloat(cs.paddingTop) || 0 : 0;
+    const padB = cs ? parseFloat(cs.paddingBottom) || 0 : 0;
+    const borderT = isDoc ? 0 : el.clientTop || 0;
+    const fr = b.first.getBoundingClientRect();
+    const lr = b.last.getBoundingClientRect();
+    const firstTop = fr.top - rect.top - borderT + el.scrollTop;
+    const lastBottom = lr.bottom - rect.top - borderT + el.scrollTop;
+    const viewH = isDoc ? innerHeight : el.clientHeight;
+    return { min: firstTop - padT, max: lastBottom - viewH + padB };
+  };
+  const clampScroll = (el, delta) => {
+    const before = el.scrollTop;
+    const range = scrollRange(el);
+    let next = before + delta;
+    if (range) {
+      if (range.max <= range.min) return before; // 列表一屏内完整可见，不用滚
+      // 已在界外（如拖动前手动滚过头）时只许往回滚，不跳变、不继续越界
+      if (delta < 0) next = before <= range.min ? before : Math.max(range.min, next);
+      else next = before >= range.max ? before : Math.min(range.max, next);
+    }
+    el.scrollTop = next;
+    return el.scrollTop;
+  };
   const step = () => {
     raf = 0;
     if (stopped || !pointer) return;
-    for (const el of scrollers()) {
+    // 有钳制界时只滚最内层容器：内层到界后若再滚外层页面，
+    // 列表上方内容又会被滚出来（第一个场景上边继续向上滚的 bug）。
+    const list = getBounds ? scrollers().slice(0, 1) : scrollers();
+    for (const el of list) {
       const isDoc = el === document.scrollingElement;
       const rect = isDoc
         ? { top: 0, bottom: innerHeight, left: 0, right: innerWidth }
@@ -363,9 +398,8 @@ function createDragAutoScroll(anchor, onTick) {
         delta = Math.round(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, (pointer.y - (bottom - EDGE)) / EDGE));
       if (!delta) continue;
       const before = el.scrollTop;
-      el.scrollTop = before + delta;
-      if (el.scrollTop !== before) { onTick(pointer); break; }
-      // 该容器已到顶/底，继续试外层容器（页面）
+      if (clampScroll(el, delta) !== before) { onTick(pointer); break; }
+      // 该容器已到界/顶/底；有钳制界时不外溢到外层容器
     }
     raf = requestAnimationFrame(step);
   };
@@ -374,7 +408,7 @@ function createDragAutoScroll(anchor, onTick) {
     // 指针捕获期间滚轮不一定落到滚动容器上，手动转发，避免拖动中滚不动
     ev.preventDefault(); // 只手动转发，避免与原生滚动叠加双倍
     const el = scrollers()[0];
-    if (el) { el.scrollTop += ev.deltaY; onTick(pointer); }
+    if (el && clampScroll(el, ev.deltaY) !== undefined) onTick(pointer);
   };
   addEventListener("wheel", onWheel, { passive: false });
   return {
@@ -403,7 +437,10 @@ function startPhotoDrag(e, slot, card) {
   const startX = e.clientX, startY = e.clientY;
   let dragging = false, ghost = null, targetCard = null, lastEv = null;
   handle.setPointerCapture?.(e.pointerId);
-  const autoScroll = createDragAutoScroll(card, () => { if (lastEv) onMove(lastEv, true); });
+  const autoScroll = createDragAutoScroll(card, () => { if (lastEv) onMove(lastEv, true); }, () => {
+    const cards = document.querySelectorAll(".slot-card");
+    return { first: cards[0], last: cards[cards.length - 1] };
+  });
   const clearTarget = () => {
     targetCard?.classList.remove("photo-drop-target");
     targetCard = null;
@@ -810,7 +847,7 @@ function startSegmentDrag(e, row) {
   const handle = e.currentTarget;
   handle.setPointerCapture?.(e.pointerId);
   let lastEv = null;
-  const autoScroll = createDragAutoScroll(row, () => { if (lastEv) onMove(lastEv, true); });
+  const autoScroll = createDragAutoScroll(row, () => { if (lastEv) onMove(lastEv, true); }, () => ({ first: rows[0], last: rows[rows.length - 1] }));
   const clearMarks = () => rows.forEach((r) => r.classList.remove("drop-before", "drop-after"));
   const onMove = (ev, fromScroll = false) => {
     lastEv = ev;
