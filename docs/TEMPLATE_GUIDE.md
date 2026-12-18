@@ -100,7 +100,9 @@ durationFor(state) { /* 见下 */ }
   模板内部维护原始时间线，把 `t` 按启用段逐段线性映射回原始时间再渲染，
   禁用段的原始区间被整段跳过。可直接参考其 `locateSegment/mapSegmentTime/totalDuration`
   实现改造成自己的段边界。
-- 不提供 `segments` 时总时长固定为 `duration`，UI 不显示段面板。
+- `state.segmentOrder` 是段下标的播放顺序排列（UI 拖动场景列表调整，缺省为默认顺序）；
+  `locateSegment` 须按此顺序遍历启用段，段时长/禁用跟随段本身，转场底图取播放顺序的上一启用段。
+- 不提供 `segments` 时总时长固定为 `duration`，UI 不显示段面板与场景顺序列表。
 
 ## 6. 注册
 

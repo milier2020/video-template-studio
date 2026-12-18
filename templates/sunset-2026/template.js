@@ -120,6 +120,19 @@ export function segmentDisabled(state) {
   const given = state?.segmentDisabled || [];
   return SEGMENTS.map((_, i) => !!given[i]);
 }
+
+// 播放顺序：state.segmentOrder 是段下标的排列（拖动排序），缺省/非法时回退默认顺序；
+// 未列出的段按默认顺序补在后面，保证每段恰好出现一次。
+export function segmentOrder(state) {
+  const given = Array.isArray(state?.segmentOrder) ? state.segmentOrder : [];
+  const seen = new Set(); const order = [];
+  for (const v of given) {
+    const i = Number(v);
+    if (Number.isInteger(i) && i >= 0 && i < SEGMENTS.length && !seen.has(i)) { seen.add(i); order.push(i); }
+  }
+  SEGMENTS.forEach((_, i) => { if (!seen.has(i)) order.push(i); });
+  return order;
+}
 export function totalDuration(state) {
   const disabled = segmentDisabled(state);
   return segmentDurations(state).reduce((a, b, i) => a + (disabled[i] ? 0 : b), 0);
@@ -130,15 +143,16 @@ sunset2026.durationFor = totalDuration;
 export function locateSegment(t, state) {
   const durations = segmentDurations(state);
   const disabled = segmentDisabled(state);
-  const active = SEGMENTS.map((_, i) => i).filter((i) => !disabled[i]);
+  const active = segmentOrder(state).filter((i) => !disabled[i]);
   if (!active.length) return null;
   const total = totalDuration(state);
   const clamped = Math.min(Math.max(t, 0), total);
   let acc = 0;
-  for (const i of active) {
+  for (let pos = 0; pos < active.length; pos++) {
+    const i = active[pos];
     const d = durations[i];
     if (clamped < acc + d || i === active[active.length - 1]) {
-      return { index: i, start: acc, duration: d, progress: Math.min(1, Math.max(0, (clamped - acc) / d)) };
+      return { index: i, prevIndex: pos > 0 ? active[pos - 1] : -1, start: acc, duration: d, progress: Math.min(1, Math.max(0, (clamped - acc) / d)) };
     }
     acc += d;
   }
@@ -374,7 +388,7 @@ function drawBlinds(ctx, t, state, W, H, disabled, current) {
 }
 
 // ---------- 结尾全幅：切点叠化 + 缓慢推近下移 ----------
-function drawFinale(ctx, t, state, W, H, disabled, current) {
+function drawFinale(ctx, t, state, W, H, disabled, current, playPrev = -2) {
   const idx = current - 14;
   const local = t - T.finaleCuts[idx];
   const drawOne = (slotIndex, age, alpha) => {
@@ -388,8 +402,8 @@ function drawFinale(ctx, t, state, W, H, disabled, current) {
     ctx.restore();
   };
   // 叠化底图 = 当前段之前最后一个启用场景（被删场景不出现）
-  let prev = -1;
-  for (let i = current - 1; i >= 0; i--) if (!disabled[i]) { prev = i; break; }
+  let prev = playPrev;
+  if (prev === -2) { prev = -1; for (let i = current - 1; i >= 0; i--) if (!disabled[i]) { prev = i; break; } }
   if (prev < 0) { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
   else if (prev === 0) drawIntro(ctx, T.chevronStart, state, W, H);
   else if (prev >= 14) drawOne(prev, local + 0.92, 1);
@@ -456,7 +470,7 @@ export function renderSunset2026(ctx, t, state, W, H) {
   } else if (current <= 13) {
     drawBlinds(ctx, time, state, W, H, disabled, current);
   } else {
-    drawFinale(ctx, time, state, W, H, disabled, current);
+    drawFinale(ctx, time, state, W, H, disabled, current, loc.prevIndex ?? -1);
   }
   drawBottomLine(ctx, time, state, W, H);
 }

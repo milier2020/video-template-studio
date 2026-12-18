@@ -41,6 +41,7 @@ const app = {
   scrubbing: false, // 用户正拖动进度条时，播放循环不回写滑块位置
   segmentDurations: [],
   segmentDisabled: [], // 禁用 = 该场景整段删除，时长不计入总时长
+  segmentOrder: [], // 播放顺序：段下标排列，拖动场景列表调整
   lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100, fontFamily: "sans", bold: true, italic: false, letterSpacing: 0, marginX: 0, marginY: 0, color: "#ffffff" },
   exporting: false,
   exportAbort: null,
@@ -49,7 +50,7 @@ const app = {
 function totalDuration() {
   return app.template.durationFor
     ? app.template.durationFor({
-        segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled,
+        segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled, segmentOrder: app.segmentOrder,
         lyrics: app.lyrics, audioDuration: app.audio.duration,
       })
     : app.template.duration;
@@ -58,7 +59,7 @@ function totalDuration() {
 function renderState() {
   const images = {};
   for (const [id, entry] of Object.entries(app.images)) images[id] = entry.img;
-  return { images, texts: app.texts, segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled, lyrics: app.lyrics, audioDuration: app.audio.duration };
+  return { images, texts: app.texts, segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled, segmentOrder: app.segmentOrder, lyrics: app.lyrics, audioDuration: app.audio.duration };
 }
 
 function drawAt(t) {
@@ -142,6 +143,7 @@ async function selectTemplate(id) {
   app.texts = Object.fromEntries(app.template.texts.map((t) => [t.id, t.default]));
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
   app.segmentDisabled = (app.template.segments || []).map(() => false);
+  app.segmentOrder = (app.template.segments || []).map((_, i) => i);
   $("seek").max = String(totalDuration());
   const isLyrics = !!app.template.lyrics;
   $("lyricsPanel").hidden = !isLyrics;
@@ -617,6 +619,72 @@ function renderTextFields() {
 function renderSegmentFields() {
   refreshSegmentStates();
   updateSegmentTotal();
+  renderSegmentOrder();
+}
+
+// ---------- 场景顺序拖动排序 ----------
+function renderSegmentOrder() {
+  const panel = $("segmentOrderPanel");
+  const list = $("segmentOrderList");
+  if (!panel || !list) return;
+  const segs = app.template.segments || [];
+  panel.hidden = !segs.length;
+  $("segmentOrderReset").hidden = !segs.length;
+  list.innerHTML = "";
+  app.segmentOrder.forEach((segIndex, pos) => {
+    const seg = segs[segIndex];
+    if (!seg) return;
+    const li = document.createElement("li");
+    li.className = "segment-order-row" + (app.segmentDisabled[segIndex] ? " is-disabled" : "");
+    li.dataset.seg = String(segIndex);
+    li.innerHTML = `
+      <button type="button" class="segment-drag-handle" aria-label="拖动调整${seg.label}顺序" title="拖动调整顺序">⠿</button>
+      <span class="segment-order-pos">${pos + 1}</span>
+      <span class="segment-order-label">${seg.label}</span>
+      <span class="segment-order-meta">${(app.segmentDurations[segIndex] ?? seg.defaultDuration).toFixed(1)}s${app.segmentDisabled[segIndex] ? " · 已禁用" : ""}</span>`;
+    li.querySelector(".segment-drag-handle").addEventListener("pointerdown", (e) => startSegmentDrag(e, li));
+    list.appendChild(li);
+  });
+}
+
+function startSegmentDrag(e, row) {
+  e.preventDefault();
+  const list = $("segmentOrderList");
+  const rows = [...list.children];
+  const fromPos = rows.indexOf(row);
+  let targetPos = fromPos;
+  row.classList.add("dragging");
+  const handle = e.currentTarget;
+  handle.setPointerCapture?.(e.pointerId);
+  const clearMarks = () => rows.forEach((r) => r.classList.remove("drop-before", "drop-after"));
+  const onMove = (ev) => {
+    clearMarks();
+    let found = rows.length - 1, after = true;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      if (ev.clientY < r.top + r.height / 2) { found = i; after = false; break; }
+    }
+    targetPos = after ? found + 1 : found;
+    if (targetPos === fromPos || targetPos === fromPos + 1) return;
+    const markRow = after ? rows[found] : rows[found];
+    markRow.classList.add(after ? "drop-after" : "drop-before");
+  };
+  const onUp = () => {
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("pointercancel", onUp);
+    row.classList.remove("dragging");
+    clearMarks();
+    if (targetPos !== fromPos && targetPos !== fromPos + 1) {
+      const [moved] = app.segmentOrder.splice(fromPos, 1);
+      app.segmentOrder.splice(targetPos > fromPos ? targetPos - 1 : targetPos, 0, moved);
+      renderSegmentOrder();
+      onDurationsChanged();
+    }
+  };
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", onUp);
+  handle.addEventListener("pointercancel", onUp);
 }
 
 // 同步每段开关的启用/已禁用外观；只剩一段启用时锁住它的开关
@@ -643,6 +711,7 @@ function updateSegmentTotal() {
 }
 
 function onDurationsChanged() {
+  renderSegmentOrder();
   $("seek").max = String(totalDuration());
   updateSegmentTotal();
   renderTemplateList();
@@ -663,6 +732,12 @@ function onDurationsChanged() {
   }
   drawAt(app.position);
 }
+
+$("segmentOrderReset")?.addEventListener("click", () => {
+  app.segmentOrder = (app.template.segments || []).map((_, i) => i);
+  renderSegmentOrder();
+  onDurationsChanged();
+});
 
 $("segmentReset")?.addEventListener("click", () => {
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);

@@ -618,3 +618,28 @@ html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thu
   .crop-actions .btn { flex: 1; }
   .crop-actions #cropRestore { margin-right: 0; }
 }
+
+/* 场景顺序拖动排序 */
+.segment-reset-row { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.segment-order-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.segment-order-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--panel-2); font-size: 13px; position: relative;
+}
+.segment-order-row.is-disabled { opacity: 0.55; }
+.segment-order-row.dragging { opacity: 0.6; border-color: var(--accent); }
+.segment-order-row.drop-before::before, .segment-order-row.drop-after::after {
+  content: ""; position: absolute; left: 6px; right: 6px; height: 3px;
+  border-radius: 2px; background: var(--accent);
+}
+.segment-order-row.drop-before::before { top: -5px; }
+.segment-order-row.drop-after::after { bottom: -5px; }
+.segment-drag-handle {
+  border: 0; background: transparent; color: var(--muted); cursor: grab;
+  font-size: 16px; line-height: 1; padding: 6px 4px; touch-action: none; flex: none;
+}
+.segment-drag-handle:active { cursor: grabbing; }
+.segment-order-pos { color: var(--muted); min-width: 2em; text-align: right; flex: none; }
+.segment-order-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.segment-order-meta { color: var(--muted); flex: none; }

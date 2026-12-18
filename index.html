@@ -227,7 +227,14 @@
         <p class="panel-note" id="slotSummary"></p>
         <div class="panel-head">
           <p class="panel-note" id="segmentTotal">总时长 33.7 秒</p>
-          <button id="segmentReset" class="btn btn-ghost" type="button" title="恢复默认时长并启用全部场景">恢复默认时长</button>
+          <span class="segment-reset-row">
+            <button id="segmentOrderReset" class="btn btn-ghost" type="button" title="恢复场景默认播放顺序">恢复默认顺序</button>
+            <button id="segmentReset" class="btn btn-ghost" type="button" title="恢复默认时长并启用全部场景">恢复默认时长</button>
+          </span>
+        </div>
+        <div id="segmentOrderPanel" hidden>
+          <p class="panel-note">场景顺序：拖动手柄调整播放顺序，松手生效；禁用段不播放。</p>
+          <ol id="segmentOrderList" class="segment-order-list"></ol>
         </div>
         <div id="slotList"></div>
       </div>

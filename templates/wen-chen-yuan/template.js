@@ -83,6 +83,19 @@ export function segmentDisabled(state) {
   const given = state?.segmentDisabled || [];
   return SEGMENTS.map((_, i) => !!given[i]);
 }
+
+// 播放顺序：state.segmentOrder 是段下标的排列（拖动排序），缺省/非法时回退默认顺序；
+// 未列出的段按默认顺序补在后面，保证每段恰好出现一次。
+export function segmentOrder(state) {
+  const given = Array.isArray(state?.segmentOrder) ? state.segmentOrder : [];
+  const seen = new Set(); const order = [];
+  for (const v of given) {
+    const i = Number(v);
+    if (Number.isInteger(i) && i >= 0 && i < SEGMENTS.length && !seen.has(i)) { seen.add(i); order.push(i); }
+  }
+  SEGMENTS.forEach((_, i) => { if (!seen.has(i)) order.push(i); });
+  return order;
+}
 export function totalDuration(state) {
   const disabled = segmentDisabled(state);
   return segmentDurations(state).reduce((a, b, i) => a + (disabled[i] ? 0 : b), 0);
@@ -92,15 +105,16 @@ wenChenYuan.durationFor = totalDuration;
 export function locateSegment(t, state) {
   const durations = segmentDurations(state);
   const disabled = segmentDisabled(state);
-  const active = SEGMENTS.map((_, i) => i).filter((i) => !disabled[i]);
+  const active = segmentOrder(state).filter((i) => !disabled[i]);
   if (!active.length) return null;
   const total = totalDuration(state);
   const clamped = Math.min(Math.max(t, 0), total);
   let acc = 0;
-  for (const i of active) {
+  for (let pos = 0; pos < active.length; pos++) {
+    const i = active[pos];
     const d = durations[i];
     if (clamped < acc + d || i === active[active.length - 1]) {
-      return { index: i, start: acc, duration: d, progress: Math.min(1, Math.max(0, (clamped - acc) / d)) };
+      return { index: i, prevIndex: pos > 0 ? active[pos - 1] : -1, start: acc, duration: d, progress: Math.min(1, Math.max(0, (clamped - acc) / d)) };
     }
     acc += d;
   }
@@ -471,8 +485,7 @@ export function renderWenChenYuan(ctx, t, state, W, H) {
   const local = progress * SLOT_SECONDS;
   const time = index * SLOT_SECONDS + local;
   // 上一个启用段（转场底图）；没有则黑底
-  let prev = -1;
-  for (let i = index - 1; i >= 0; i--) if (!disabled[i]) { prev = i; break; }
+  const prev = loc.prevIndex ?? -1; // 按播放顺序的上一启用段
 
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
