@@ -1,6 +1,6 @@
 // 模板：歌词烟雾 Lyrics Smoke
 // 导入音频 + LRC/SRT 歌词，当前句以烟雾粒子聚拢成字、停留、消散。
-// 背景可选透明（导出 WebM Alpha）/ 黑色 / 绿色；位置、方向、边距、字体、字号、整体偏移可调。
+// 背景可选透明（导出 WebM Alpha）/ 黑色 / 绿色；位置、方向、边距、字体、字号、颜色、整体偏移可调。
 // render 为 t 的纯函数：粒子位置由种子伪随机决定，离线逐帧与预览一致。
 import { clamp01, easeInOutCubic } from "../../src/renderer.js";
 
@@ -165,6 +165,10 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
   }
 
   const { particles } = sampleText(text, fontPx, vertical, cfg, letterPx);
+  // 字体颜色：粒子与实字同色；默认白色保持原效果（粒子微蓝白、阴影淡蓝）。
+  // 采样只取 alpha 形状，颜色不进粒子缓存，换色无需重采样。
+  const color = /^#[0-9a-f]{6}$/i.test(cfg.color || "") ? cfg.color.toLowerCase() : "#ffffff";
+  const isWhite = color === "#ffffff";
   const gather = inP * (1 - outP);
   ctx.save();
   for (const p of particles) {
@@ -173,7 +177,7 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
     const y = cy + p.sy + (p.y - p.sy) * gather - outP * fontPx * 0.5;
     const alpha = (0.16 + 0.84 * gather) * (1 - outP * outP);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = "#f2f6ff";
+    ctx.fillStyle = isWhite ? "#f2f6ff" : color;
     ctx.beginPath();
     ctx.arc(x, y, p.r * (1.6 - 0.6 * gather), 0, Math.PI * 2);
     ctx.fill();
@@ -182,11 +186,11 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
   const solid = clamp01((gather - 0.72) / 0.28);
   if (solid > 0) {
     ctx.globalAlpha = solid * 0.92;
-    ctx.fillStyle = "#fff";
+    ctx.fillStyle = color;
     ctx.font = fontString(cfg, fontPx);
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${letterPx}px`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(160,190,255,.8)"; ctx.shadowBlur = fontPx * 0.18;
+    ctx.shadowColor = isWhite ? "rgba(160,190,255,.8)" : color; ctx.shadowBlur = fontPx * 0.18;
     if (vertical) {
       const charsArr = [...text];
       const pitch = fontPx * 1.12 + letterPx;
