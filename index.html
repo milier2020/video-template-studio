@@ -32,7 +32,7 @@
 
   <main class="layout">
     <section class="stage enter" style="--i:1" aria-label="预览与导出">
-      <div class="replace-progress" aria-live="polite">
+      <div class="replace-progress" id="replaceProgress" aria-live="polite">
         <div class="replace-progress-head"><strong>图片替换进度</strong><span id="replaceProgressText">已替换 0 / 19</span></div>
         <div class="replace-progress-track"><div id="replaceProgressBar"></div></div>
       </div>
@@ -106,7 +106,53 @@
         </label>
         <div id="textFields"></div>
       </div>
-      <div class="panel enter" style="--i:2">
+
+      <div class="panel enter" id="lyricsPanel" style="--i:1" hidden>
+        <h2><span class="step">3</span>歌词</h2>
+        <div class="audio-row">
+          <div class="audio-meta">
+            <strong id="lyricsStatus">未导入歌词，预览为示例句</strong>
+            <span>支持 .lrc / .srt，也可直接粘贴编辑</span>
+          </div>
+          <label class="btn btn-ghost" for="lyricsInput">导入歌词</label>
+          <input id="lyricsInput" type="file" accept=".lrc,.srt,text/plain" hidden />
+        </div>
+        <label class="field">
+          <span>歌词文本（可编辑，实时解析）</span>
+          <textarea id="lyricsText" rows="7" placeholder="[00:01.00]第一句歌词&#10;[00:05.00]第二句歌词" aria-label="歌词文本"></textarea>
+        </label>
+        <label class="field">
+          <span>整体偏移 <output id="lyricsOffsetLabel">0.0s（正数延后）</output></span>
+          <span class="lyrics-offset-row">
+            <input id="lyricsOffset" type="range" min="-10" max="10" step="0.1" value="0" aria-label="歌词整体偏移滑杆" />
+            <input id="lyricsOffsetNum" type="number" min="-10" max="10" step="0.1" value="0" aria-label="歌词整体偏移秒数" />
+            <span>秒</span>
+          </span>
+        </label>
+        <div class="lyrics-grid">
+          <label class="field"><span>位置</span>
+            <select id="lyricsPosition">
+              <option value="bottom" selected>底部 / 右侧（纵向）</option>
+              <option value="center">居中</option>
+              <option value="top">顶部 / 左侧（纵向）</option>
+            </select></label>
+          <label class="field"><span>方向</span>
+            <select id="lyricsDirection">
+              <option value="horizontal" selected>横向</option>
+              <option value="vertical">纵向</option>
+            </select></label>
+          <label class="field"><span>背景</span>
+            <select id="lyricsBackground">
+              <option value="transparent" selected>透明（WebM Alpha）</option>
+              <option value="black">黑色</option>
+              <option value="green">绿色（绿幕）</option>
+            </select></label>
+          <label class="field"><span>字号 <output id="lyricsFontLabel">100%</output></span>
+            <input id="lyricsFont" type="range" min="60" max="160" step="5" value="100" aria-label="歌词字号" /></label>
+        </div>
+        <p class="panel-note" id="lyricsNote">透明背景导出 WebM Alpha（实时录制，请勿操作浏览器）；浏览器不支持时提示并回退黑底 MP4。</p>
+      </div>
+      <div class="panel enter" id="imagesPanel" style="--i:2">
         <div class="panel-head">
           <h2><span class="step">3</span>导入图片</h2>
           <label class="btn btn-ghost" for="bulkInput">批量导入（按顺序填入）</label>

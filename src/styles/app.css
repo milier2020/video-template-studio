@@ -512,3 +512,19 @@ html.scrolling, .stage.scrolling, .controls.scrolling { scrollbar-color: var(--b
 html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thumb, .controls.scrolling::-webkit-scrollbar-thumb { background: var(--border); }
 
 .sandbox-notice { display: block; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent-2); font-size: 14px; font-weight: 600; line-height: 1.5; }
+
+/* 歌词面板 */
+.field textarea {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); padding: 9px 12px; font-size: 13px; width: 100%;
+  font-family: ui-monospace, monospace; resize: vertical; box-sizing: border-box;
+}
+.field textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lyrics-offset-row { display: flex; align-items: center; gap: 10px; }
+.lyrics-offset-row input[type="range"] { flex: 1; min-width: 0; padding: 0; }
+.lyrics-offset-row input[type="number"] { width: 84px; flex: none; }
+.lyrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+@media (max-width: 520px) { .lyrics-grid { grid-template-columns: 1fr; } }
+#preview.checkerboard {
+  background: repeating-conic-gradient(#3a3f4a 0% 25%, #23262e 0% 50%) 0 0 / 24px 24px;
+}
