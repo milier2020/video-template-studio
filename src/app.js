@@ -146,6 +146,7 @@ async function selectTemplate(id) {
   $("imagesPanel").hidden = isLyrics;
   $("replaceProgress").hidden = isLyrics;
   updateCheckerboard();
+  updateExportFormatNote();
   $("audioHint").textContent = app.template.audioHint ||
     "请自行准备有授权的音频。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。";
   renderTemplateList();
@@ -559,6 +560,15 @@ window.addEventListener("pointercancel", () => { app.scrubbing = false; });
 $("seek").addEventListener("change", () => { app.scrubbing = false; });
 
 // ---------- 导出 ----------
+// 透明背景只能 WebM Alpha：选 MP4 时提前提示，导出将自动切黑底（exporter 同步处理）
+function updateExportFormatNote() {
+  const note = $("exportFormatNote");
+  const conflict = !!app.template.lyrics && app.lyrics.background === "transparent" &&
+    $("exportFormat").value === "mp4";
+  note.hidden = !conflict;
+  if (conflict) note.textContent = "⚠ MP4 不支持透明背景，导出将自动切换为黑底；要保留透明请选 WebM 或自动。";
+}
+$("exportFormat").addEventListener("change", updateExportFormatNote);
 $("exportBtn").addEventListener("click", async () => {
   if (app.exporting) return;
   stopPlayback();
@@ -581,6 +591,7 @@ $("exportBtn").addEventListener("click", async () => {
       audioBlob: app.audio.blob,
       audioMode: $("audioMode").value,
       method: document.querySelector('input[name="exportMethod"]:checked')?.value || "offline",
+      format: $("exportFormat").value,
       volume: Number($("volume").value) / 100,
       transparent: !!app.template.lyrics && app.lyrics.background === "transparent",
       onNotice: (msg) => { $("exportLabel").textContent = msg; $("lyricsNote").textContent = msg; },
@@ -714,6 +725,7 @@ $("lyricsBackground").addEventListener("change", (e) => {
   app.lyrics.background = e.target.value;
   updateCheckerboard();
   updateLyricsColorWarn();
+  updateExportFormatNote();
   drawAt(app.position);
 });
 $("lyricsFont").addEventListener("input", (e) => {

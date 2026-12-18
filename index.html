@@ -55,6 +55,14 @@
               <option value="1920x1080">1920 × 1080</option>
             </select>
           </label>
+          <label class="field field-inline">
+            <span>输出格式</span>
+            <select id="exportFormat">
+              <option value="auto" selected>自动（MP4 优先）</option>
+              <option value="mp4">MP4</option>
+              <option value="webm">WebM</option>
+            </select>
+          </label>
           <fieldset class="field field-inline export-method">
             <legend>导出方式</legend>
             <div class="export-method-options">
@@ -65,6 +73,7 @@
           <button id="exportBtn" class="btn btn-primary" type="button">合成并导出视频</button>
           <button id="exportCancel" class="btn btn-ghost" type="button" hidden>取消</button>
         </div>
+        <p id="exportFormatNote" class="panel-note" role="status" hidden></p>
         <div id="exportProgress" class="progress" hidden>
           <div id="exportBar" class="progress-bar"></div>
           <span id="exportLabel">准备中…</span>
