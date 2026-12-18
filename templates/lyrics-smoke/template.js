@@ -55,10 +55,18 @@ export const lyricsSmoke = {
 
     const offset = cfg.offset || 0;
     const source = cfg.lines?.length ? cfg.lines : EXAMPLE_LINES;
+    // 最后一帧必须为空：所有句的结束（含消散）提前到总时长结束前 0.3s 完成，
+    // 之后只剩背景，方便合成/循环；尾奏长时最后一句正常消散后保持空画面。
+    const total = this.durationFor(state);
+    const clearAt = Math.max(0, total - 0.3);
+    if (t >= clearAt) return;
     const lines = source.map((l, i) => ({
       text: l.text,
       start: l.start + offset,
-      end: (l.end ?? (source[i + 1] ? source[i + 1].start : l.start + 3)) + offset,
+      end: Math.min(
+        (l.end ?? (source[i + 1] ? source[i + 1].start : l.start + 3)) + offset,
+        clearAt
+      ),
     }));
     const line = lines.find((l) => t >= l.start && t < l.end);
     if (!line || !line.text.trim()) return;
@@ -163,7 +171,7 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
     const wobble = Math.sin(p.drift + gather * 4) * fontPx * 0.05 * (1 - gather);
     const x = cx + p.sx + (p.x - p.sx) * gather + wobble;
     const y = cy + p.sy + (p.y - p.sy) * gather - outP * fontPx * 0.5;
-    const alpha = 0.16 + 0.84 * gather;
+    const alpha = (0.16 + 0.84 * gather) * (1 - outP * outP);
     ctx.globalAlpha = alpha;
     ctx.fillStyle = "#f2f6ff";
     ctx.beginPath();
