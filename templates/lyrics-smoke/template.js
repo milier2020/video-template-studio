@@ -169,28 +169,30 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
   // 采样只取 alpha 形状，颜色不进粒子缓存，换色无需重采样。
   const color = /^#[0-9a-f]{6}$/i.test(cfg.color || "") ? cfg.color.toLowerCase() : "#ffffff";
   const isWhite = color === "#ffffff";
-  const gather = inP * (1 - outP);
+  // 粒子只在聚拢阶段出现：聚拢末尾透明度平滑归零、实字同步淡入；
+  // 停留与消散阶段无粒子，只剩实字（消散为实字淡出）。
+  const gather = inP;
   ctx.save();
-  for (const p of particles) {
-    const wobble = Math.sin(p.drift + gather * 4) * fontPx * 0.05 * (1 - gather);
-    const x = cx + p.sx + (p.x - p.sx) * gather + wobble;
-    const y = cy + p.sy + (p.y - p.sy) * gather - outP * fontPx * 0.5;
-    const alpha = (0.16 + 0.84 * gather) * (1 - outP * outP);
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = isWhite ? "#f2f6ff" : color;
-    ctx.beginPath();
-    ctx.arc(x, y, p.r * (1.6 - 0.6 * gather), 0, Math.PI * 2);
-    ctx.fill();
+  if (inP < 1 && outP === 0) {
+    const fade = 1 - clamp01((inP - 0.72) / 0.28);
+    for (const p of particles) {
+      const wobble = Math.sin(p.drift + gather * 4) * fontPx * 0.05 * (1 - gather);
+      const x = cx + p.sx + (p.x - p.sx) * gather + wobble;
+      const y = cy + p.sy + (p.y - p.sy) * gather;
+      ctx.globalAlpha = (0.16 + 0.84 * gather) * fade;
+      ctx.fillStyle = isWhite ? "#f2f6ff" : color;
+      ctx.beginPath();
+      ctx.arc(x, y, p.r * (1.6 - 0.6 * gather), 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  // 停留期叠一层实字保证可读，聚拢/消散时淡出
-  const solid = clamp01((gather - 0.72) / 0.28);
+  const solid = outP > 0 ? 1 - outP : clamp01((inP - 0.68) / 0.32);
   if (solid > 0) {
-    ctx.globalAlpha = solid * 0.92;
+    ctx.globalAlpha = solid;
     ctx.fillStyle = color;
     ctx.font = fontString(cfg, fontPx);
     if ("letterSpacing" in ctx) ctx.letterSpacing = `${letterPx}px`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.shadowColor = isWhite ? "rgba(160,190,255,.8)" : color; ctx.shadowBlur = fontPx * 0.18;
     if (vertical) {
       const charsArr = [...text];
       const pitch = fontPx * 1.12 + letterPx;
