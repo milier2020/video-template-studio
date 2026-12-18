@@ -449,7 +449,7 @@ function startPhotoDrag(e, slot, card) {
   e.stopPropagation();
   const handle = e.currentTarget;
   const startX = e.clientX, startY = e.clientY;
-  let dragging = false, ghost = null, targetCard = null, lastEv = null;
+  let dragging = false, ghost = null, targetCard = null, lastEv = null, finished = false;
   handle.setPointerCapture?.(e.pointerId);
   const autoScroll = createDragAutoScroll(card, () => { if (lastEv) onMove(lastEv, true); }, () => {
     const cards = document.querySelectorAll(".slot-card");
@@ -460,6 +460,7 @@ function startPhotoDrag(e, slot, card) {
     targetCard = null;
   };
   const onMove = (ev, fromScroll = false) => {
+    if (finished) return;
     lastEv = ev;
     if (!fromScroll) autoScroll.update(ev.clientX, ev.clientY);
     if (!dragging) {
@@ -490,18 +491,26 @@ function startPhotoDrag(e, slot, card) {
     // 移到空白/无效区域时跟随图变淡缩小，明确松手会取消，不出现孤立大图
     ghost?.classList.toggle("photo-drag-ghost-invalid", !targetCard);
   };
-  const onUp = () => {
+  const onUp = (ev) => {
+    if (finished) return;
+    finished = true;
+    const cancelled = ev?.type !== "pointerup";
     autoScroll.stop();
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onUp);
     handle.removeEventListener("pointercancel", onUp);
+    removeEventListener("pointerup", onUp, true);
+    removeEventListener("pointercancel", onUp, true);
+    removeEventListener("blur", onUp);
+    document.removeEventListener("visibilitychange", onVis);
+    removeEventListener("keydown", onKey, true);
     ghost?.remove();
     card.classList.remove("photo-dragging");
     const targetId = targetCard?.dataset.slotId;
     clearTarget();
     if (!dragging) return;
     photoDragEndedAt = Date.now();
-    if (targetId && targetId !== slot.id) {
+    if (!cancelled && targetId && targetId !== slot.id) {
       // 插入移位：取出被拖照片插入目标位置，中间照片按顺序顺移一位
       const ids = app.template.slots.map((sl) => sl.id);
       const from = ids.indexOf(slot.id), to = ids.indexOf(targetId);
@@ -517,9 +526,18 @@ function startPhotoDrag(e, slot, card) {
       }
     }
   };
+  const onVis = () => { if (document.hidden) onUp({ type: "cancel" }); };
+  const onKey = (ev) => { if (ev.key === "Escape") onUp({ type: "cancel" }); };
   handle.addEventListener("pointermove", onMove);
   handle.addEventListener("pointerup", onUp);
   handle.addEventListener("pointercancel", onUp);
+  // 兜底：松手在窗口/iframe 外、失焦、切后台时 handle 可能收不到 pointerup，
+  // 幽灵图与目标高亮会残留；window 级监听 + blur/visibility/Esc 一并清理
+  addEventListener("pointerup", onUp, true);
+  addEventListener("pointercancel", onUp, true);
+  addEventListener("blur", onUp);
+  document.addEventListener("visibilitychange", onVis);
+  addEventListener("keydown", onKey, true);
 }
 
 async function importImage(slot, file) {
@@ -889,10 +907,14 @@ function startSegmentDrag(e, row) {
   row.classList.add("dragging");
   const handle = e.currentTarget;
   handle.setPointerCapture?.(e.pointerId);
-  let lastEv = null;
+  let lastEv = null, finished = false;
+  // 清掉上一次拖动可能残留的指示线/拖动态，避免叠加
+  rows.forEach((r) => r.classList.remove("drop-before", "drop-after", "dragging"));
+  row.classList.add("dragging");
   const autoScroll = createDragAutoScroll(row, () => { if (lastEv) onMove(lastEv, true); }, () => ({ first: rows[0], last: rows[rows.length - 1] }));
   const clearMarks = () => rows.forEach((r) => r.classList.remove("drop-before", "drop-after"));
   const onMove = (ev, fromScroll = false) => {
+    if (finished) return;
     lastEv = ev;
     if (!fromScroll) autoScroll.update(ev.clientX, ev.clientY);
     clearMarks();
@@ -906,23 +928,40 @@ function startSegmentDrag(e, row) {
     const markRow = after ? rows[found] : rows[found];
     markRow.classList.add(after ? "drop-after" : "drop-before");
   };
-  const onUp = () => {
+  const onUp = (ev) => {
+    if (finished) return;
+    finished = true;
+    const cancelled = ev?.type !== "pointerup";
     autoScroll.stop();
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onUp);
     handle.removeEventListener("pointercancel", onUp);
+    removeEventListener("pointerup", onUp, true);
+    removeEventListener("pointercancel", onUp, true);
+    removeEventListener("blur", onUp);
+    document.removeEventListener("visibilitychange", onVis);
+    removeEventListener("keydown", onKey, true);
     row.classList.remove("dragging");
     clearMarks();
-    if (targetPos !== fromPos && targetPos !== fromPos + 1) {
+    if (!cancelled && targetPos !== fromPos && targetPos !== fromPos + 1) {
       const [moved] = app.segmentOrder.splice(fromPos, 1);
       app.segmentOrder.splice(targetPos > fromPos ? targetPos - 1 : targetPos, 0, moved);
       renderSegmentOrder();
       onDurationsChanged();
     }
   };
+  const onVis = () => { if (document.hidden) onUp({ type: "cancel" }); };
+  const onKey = (ev) => { if (ev.key === "Escape") onUp({ type: "cancel" }); };
   handle.addEventListener("pointermove", onMove);
   handle.addEventListener("pointerup", onUp);
   handle.addEventListener("pointercancel", onUp);
+  // 兜底：松手在窗口/iframe 外、失焦、切后台时 handle 可能收不到 pointerup，
+  // 橙色插入指示线会残留且无法取消；window 级监听 + blur/visibility/Esc 一并清理
+  addEventListener("pointerup", onUp, true);
+  addEventListener("pointercancel", onUp, true);
+  addEventListener("blur", onUp);
+  document.addEventListener("visibilitychange", onVis);
+  addEventListener("keydown", onKey, true);
 }
 
 // 同步每段开关的启用/已禁用外观；只剩一段启用时锁住它的开关
