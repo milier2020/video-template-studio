@@ -2,6 +2,7 @@
 import { templates, getTemplate } from "../templates/registry.js";
 import { exportVideo, extensionFor } from "./exporter.js";
 import { scheduleFrame } from "./frame-scheduler.js";
+import { parseLyrics, withEnds } from "./lyrics.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("preview");
@@ -40,20 +41,24 @@ const app = {
   scrubbing: false, // 用户正拖动进度条时，播放循环不回写滑块位置
   segmentDurations: [],
   segmentDisabled: [], // 禁用 = 该场景整段删除，时长不计入总时长
+  lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100, fontFamily: "sans", bold: true, italic: false, letterSpacing: 0, marginX: 0, marginY: 0, color: "#ffffff" },
   exporting: false,
   exportAbort: null,
 };
 
 function totalDuration() {
   return app.template.durationFor
-    ? app.template.durationFor({ segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled })
+    ? app.template.durationFor({
+        segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled,
+        lyrics: app.lyrics, audioDuration: app.audio.duration,
+      })
     : app.template.duration;
 }
 
 function renderState() {
   const images = {};
   for (const [id, entry] of Object.entries(app.images)) images[id] = entry.img;
-  return { images, texts: app.texts, segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled };
+  return { images, texts: app.texts, segmentDurations: app.segmentDurations, segmentDisabled: app.segmentDisabled, lyrics: app.lyrics, audioDuration: app.audio.duration };
 }
 
 function drawAt(t) {
@@ -136,6 +141,14 @@ async function selectTemplate(id) {
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
   app.segmentDisabled = (app.template.segments || []).map(() => false);
   $("seek").max = String(totalDuration());
+  const isLyrics = !!app.template.lyrics;
+  $("lyricsPanel").hidden = !isLyrics;
+  $("imagesPanel").hidden = isLyrics;
+  $("replaceProgress").hidden = isLyrics;
+  updateCheckerboard();
+  updateExportFormatNote();
+  $("audioHint").textContent = app.template.audioHint ||
+    "请自行准备有授权的音频。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。";
   renderTemplateList();
   renderSlots();
   renderSegmentFields();
@@ -331,6 +344,7 @@ async function setDefaultAudio() {
     $("audioName").textContent = "无默认音乐";
     $("audioInfo").textContent = "可上传自己的音频，预览与导出将带上它";
     $("audioReset").hidden = true;
+    if (app.template.lyrics) onDurationsChanged();
     return;
   }
   const blob = await (await fetch(def.src)).blob();
@@ -350,6 +364,7 @@ function setAudio(blob, name, isDefault) {
     "loadedmetadata",
     () => {
       app.audio.duration = audioEl.duration;
+      if (app.template.lyrics) onDurationsChanged();
       const d = audioEl.duration.toFixed(1);
       const v = totalDuration().toFixed(1);
       $("audioInfo").textContent =
@@ -545,6 +560,15 @@ window.addEventListener("pointercancel", () => { app.scrubbing = false; });
 $("seek").addEventListener("change", () => { app.scrubbing = false; });
 
 // ---------- 导出 ----------
+// 透明背景只能 WebM Alpha：选 MP4 时提前提示，导出将自动切黑底（exporter 同步处理）
+function updateExportFormatNote() {
+  const note = $("exportFormatNote");
+  const conflict = !!app.template.lyrics && app.lyrics.background === "transparent" &&
+    $("exportFormat").value === "mp4";
+  note.hidden = !conflict;
+  if (conflict) note.textContent = "⚠ MP4 不支持透明背景，导出将自动切换为黑底；要保留透明请选 WebM 或自动。";
+}
+$("exportFormat").addEventListener("change", updateExportFormatNote);
 $("exportBtn").addEventListener("click", async () => {
   if (app.exporting) return;
   stopPlayback();
@@ -567,7 +591,10 @@ $("exportBtn").addEventListener("click", async () => {
       audioBlob: app.audio.blob,
       audioMode: $("audioMode").value,
       method: document.querySelector('input[name="exportMethod"]:checked')?.value || "offline",
+      format: $("exportFormat").value,
       volume: Number($("volume").value) / 100,
+      transparent: !!app.template.lyrics && app.lyrics.background === "transparent",
+      onNotice: (msg) => { $("exportLabel").textContent = msg; $("lyricsNote").textContent = msg; },
       width: w,
       height: h,
       signal: app.exportAbort.signal,
@@ -657,6 +684,181 @@ for (const el of [document.documentElement, document.querySelector(".stage"), do
     clearTimeout(timer);
     timer = setTimeout(() => el.classList.remove("scrolling"), 800);
   }, { passive: true });
+}
+
+
+// ---------- 歌词面板（仅歌词模板显示） ----------
+function updateCheckerboard() {
+  canvas.classList.toggle("checkerboard",
+    !!app.template.lyrics && app.lyrics.background === "transparent");
+}
+function applyLyricsText() {
+  const { format, lines, errors } = parseLyrics($("lyricsText").value);
+  app.lyrics.lines = withEnds(lines);
+  $("lyricsStatus").textContent = lines.length
+    ? `已解析 ${lines.length} 句（${format.toUpperCase()}）` +
+      (errors.length ? `，${errors.length} 行无法解析` : "")
+    : ($("lyricsText").value.trim() ? "未解析到歌词，请检查格式" : "未导入歌词，预览为示例句");
+  if (app.template.lyrics) onDurationsChanged(); else drawAt(app.position);
+}
+$("lyricsText").addEventListener("input", applyLyricsText);
+$("lyricsInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $("lyricsText").value = await file.text();
+  applyLyricsText();
+});
+function setLyricsOffset(v) {
+  const val = Math.min(10, Math.max(-10, Math.round((Number(v) || 0) * 10) / 10));
+  app.lyrics.offset = val;
+  $("lyricsOffset").value = String(val);
+  $("lyricsOffsetNum").value = String(val);
+  $("lyricsOffsetLabel").textContent = `${val.toFixed(1)}s（正数延后）`;
+  if (app.template.lyrics) onDurationsChanged(); else drawAt(app.position);
+}
+$("lyricsOffset").addEventListener("input", (e) => setLyricsOffset(e.target.value));
+$("lyricsOffsetNum").addEventListener("change", (e) => setLyricsOffset(e.target.value));
+$("lyricsPosition").addEventListener("change", (e) => { app.lyrics.position = e.target.value; drawAt(app.position); });
+$("lyricsDirection").addEventListener("change", (e) => { app.lyrics.direction = e.target.value; drawAt(app.position); });
+$("lyricsBackground").addEventListener("change", (e) => {
+  app.lyrics.background = e.target.value;
+  updateCheckerboard();
+  updateLyricsColorWarn();
+  updateExportFormatNote();
+  drawAt(app.position);
+});
+$("lyricsFont").addEventListener("input", (e) => {
+  app.lyrics.fontScale = Number(e.target.value);
+  $("lyricsFontLabel").textContent = `${e.target.value}%`;
+  drawAt(app.position);
+});
+function updateLyricsColorWarn() {
+  const hex = app.lyrics.color || "#ffffff";
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  const greenish = g > 110 && g > r + 25 && g > b + 25;
+  $("lyricsColorWarn").hidden = !(app.lyrics.background === "green" && greenish);
+}
+// 色板：12 色相 × 6 明度 = 72 色 + 12 灰阶，HSL 生成不引外部库
+function hslHex(h, sat, light) {
+  const c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = light - c / 2;
+  const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+    : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+const RECENT_KEY = "vts-lyrics-recent-colors";
+function recentColors() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8) : [];
+  } catch { return []; }
+}
+function paletteSwatch(hex) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "lyrics-palette-swatch";
+  btn.dataset.color = hex;
+  btn.style.setProperty("--sw", hex);
+  btn.title = hex;
+  btn.setAttribute("aria-label", `颜色 ${hex}`);
+  btn.addEventListener("click", () => setLyricsColor(hex));
+  return btn;
+}
+function renderRecentColors() {
+  const grid = $("lyricsRecentGrid");
+  grid.innerHTML = "";
+  const recent = recentColors();
+  if (!recent.length) {
+    const empty = document.createElement("span");
+    empty.className = "lyrics-recent-empty";
+    empty.textContent = "暂无，选过的颜色会出现在这里";
+    grid.appendChild(empty);
+    return;
+  }
+  recent.forEach((hex) => grid.appendChild(paletteSwatch(hex)));
+  markSelectedSwatches(app.lyrics.color);
+}
+function markSelectedSwatches(hex) {
+  document.querySelectorAll(".lyrics-swatch, .lyrics-palette-swatch").forEach((el) =>
+    el.classList.toggle("selected", el.dataset.color === hex));
+}
+(function buildPalette() {
+  const grid = $("lyricsPaletteGrid"), gray = $("lyricsGrayGrid");
+  for (const light of [0.85, 0.7, 0.55, 0.45, 0.35, 0.22])
+    for (let i = 0; i < 12; i++) grid.appendChild(paletteSwatch(hslHex(i * 30, 0.75, light)));
+  for (let i = 0; i < 12; i++) gray.appendChild(paletteSwatch(hslHex(0, 0, 1 - i / 11)));
+  renderRecentColors();
+})();
+$("lyricsColorCurrent").addEventListener("click", () => {
+  const palette = $("lyricsPalette");
+  palette.hidden = !palette.hidden;
+  $("lyricsColorCurrent").setAttribute("aria-expanded", String(!palette.hidden));
+  $("lyricsColorCurrent").title = palette.hidden ? "展开色板" : "收起色板";
+});
+function setLyricsColor(v, record = true) {
+  const hex = /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : "#ffffff";
+  app.lyrics.color = hex;
+  $("lyricsColor").value = hex;
+  $("lyricsColorLabel").textContent = hex;
+  $("lyricsColorCurrent").style.setProperty("--sw", hex);
+  markSelectedSwatches(hex);
+  if (record) {
+    try {
+      const next = [hex, ...recentColors().filter((c) => c !== hex)].slice(0, 8);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch { /* 隐私模式等存不了不影响选色 */ }
+    renderRecentColors();
+  }
+  updateLyricsColorWarn();
+  drawAt(app.position);
+}
+// 自定义颜色拖动中只预览，选定（change）才记入最近使用
+$("lyricsColor").addEventListener("input", (e) => setLyricsColor(e.target.value, false));
+$("lyricsColor").addEventListener("change", (e) => setLyricsColor(e.target.value));
+document.querySelectorAll(".lyrics-swatch").forEach((el) =>
+  el.addEventListener("click", () => setLyricsColor(el.dataset.color)));
+// 取色器：EyeDropper API 仅 Chrome/Edge 支持；不支持时禁用按钮并提示用颜色选择器
+const eyeDropperBtn = $("lyricsEyeDropper");
+if (!window.EyeDropper) {
+  eyeDropperBtn.disabled = true;
+  eyeDropperBtn.title = "当前浏览器不支持取色器，请用左侧颜色选择器（Chrome/Edge 可用取色）";
+  $("lyricsColorHint").textContent = "当前浏览器不支持取色器，请用颜色选择器或预设色。";
+  $("lyricsColorHint").hidden = false;
+} else {
+  eyeDropperBtn.addEventListener("click", async () => {
+    try {
+      const result = await new window.EyeDropper().open();
+      if (result?.sRGBHex) setLyricsColor(result.sRGBHex);
+    } catch (err) {
+      // 用户按 Esc 取消（AbortError）不改变颜色、不报错
+      if (err?.name !== "AbortError") {
+        $("lyricsColorHint").textContent = "取色失败，请用颜色选择器或预设色。";
+        $("lyricsColorHint").hidden = false;
+      }
+    }
+  });
+}
+$("lyricsFontFamily").addEventListener("change", (e) => { app.lyrics.fontFamily = e.target.value; drawAt(app.position); });
+$("lyricsBold").addEventListener("change", (e) => { app.lyrics.bold = e.target.checked; drawAt(app.position); });
+$("lyricsItalic").addEventListener("change", (e) => { app.lyrics.italic = e.target.checked; drawAt(app.position); });
+$("lyricsLetter").addEventListener("input", (e) => {
+  app.lyrics.letterSpacing = Number(e.target.value);
+  $("lyricsLetterLabel").textContent = `${e.target.value}px`;
+  drawAt(app.position);
+});
+function setLyricsMargin(axis, v) {
+  const val = Math.min(200, Math.max(-200, Math.round((Number(v) || 0) / 5) * 5));
+  app.lyrics[axis === "x" ? "marginX" : "marginY"] = val;
+  const cap = axis === "x" ? "X" : "Y";
+  $(`lyricsMargin${cap}`).value = String(val);
+  $(`lyricsMargin${cap}Num`).value = String(val);
+  $(`lyricsMargin${cap}Label`).textContent = `${val}px`;
+  drawAt(app.position);
+}
+for (const axis of ["x", "y"]) {
+  const cap = axis === "x" ? "X" : "Y";
+  $(`lyricsMargin${cap}`).addEventListener("input", (e) => setLyricsMargin(axis, e.target.value));
+  $(`lyricsMargin${cap}Num`).addEventListener("change", (e) => setLyricsMargin(axis, e.target.value));
 }
 
 // ---------- 初始化 ----------

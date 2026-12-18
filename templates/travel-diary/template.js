@@ -15,6 +15,7 @@ export const travelDiary = {
   id: "travel-diary",
   name: "旅行日记",
   description: "几何窗拼合雪山云海，写一页 My travel diary。",
+  audioHint: "建议音乐：轻快的旅行氛围曲（请自行准备有授权的音频）。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。",
   cover: "templates/travel-diary/assets/cover.jpg",
   poster: "templates/travel-diary/assets/cover.jpg",
   author: { name: "milier2020", url: "https://github.com/milier2020" },

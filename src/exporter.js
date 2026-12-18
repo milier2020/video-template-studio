@@ -13,11 +13,13 @@ const MIME_CANDIDATES = [
   "video/webm",
 ];
 
-export function pickMimeType(hasAudio = true) {
+export function pickMimeType(hasAudio = true, format = "auto") {
   if (typeof MediaRecorder === "undefined") return null;
-  const candidates = hasAudio
+  let candidates = hasAudio
     ? MIME_CANDIDATES
     : MIME_CANDIDATES.filter((m) => !m.includes("mp4a") && !m.includes("opus"));
+  if (format === "mp4" || format === "webm")
+    candidates = candidates.filter((m) => m.includes(`video/${format}`));
   return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || null;
 }
 
@@ -40,7 +42,44 @@ export function extensionFor(mime) {
 export async function exportVideo(opts) {
   const duration = opts.duration ?? opts.template.durationFor?.(opts.state) ?? opts.template.duration;
   if (!(duration > 0)) throw new Error("视频总时长为 0，至少启用一段场景再导出。");
-  const plan = opts.method === "realtime" ? null : await offlinePlan(opts);
+  // 输出格式：auto 现有逻辑（MP4 优先）；mp4/webm 按选择走，浏览器不支持时提示并回退自动
+  let format = ["mp4", "webm"].includes(opts.format) ? opts.format : "auto";
+  if (opts.transparent && format === "mp4") {
+    // MP4 无 Alpha 通道：自动切黑底并提示，不假装透明
+    opts.onNotice?.("MP4 不支持透明背景，已自动切换为黑底导出；要保留透明请选 WebM 或自动。");
+    opts = { ...opts, transparent: false,
+      state: { ...opts.state, lyrics: { ...opts.state.lyrics, background: "black" } } };
+  }
+  let plan = opts.method === "realtime" ? null : await offlinePlan({ ...opts, format });
+  if (!opts.transparent && format !== "auto" && opts.method !== "realtime" && !plan) {
+    if (pickMimeType(!!opts.audioBlob, format)) {
+      opts.onNotice?.(`当前浏览器不支持离线编码 ${format.toUpperCase()}，改走实时录制同格式，请勿操作浏览器。`);
+    } else {
+      opts.onNotice?.(`当前浏览器不支持 ${format.toUpperCase()} 导出，已回退自动格式。`);
+      format = "auto";
+      plan = await offlinePlan({ ...opts, format });
+    }
+  }
+  if (!opts.transparent && format !== "auto" && opts.method === "realtime" &&
+      !pickMimeType(!!opts.audioBlob, format)) {
+    opts.onNotice?.(`当前浏览器不支持实时录制 ${format.toUpperCase()}，已回退自动格式。`);
+    format = "auto";
+  }
+  opts = { ...opts, format };
+  if (opts.transparent && !plan?.alpha) {
+    // 离线 VP9 Alpha（alpha:'keep'）多数浏览器不支持；改走实时 MediaRecorder
+    // WebM VP9，Canvas 透明通道会写入 AlphaMode。两者都不行才回退黑底，不假装透明。
+    if (typeof MediaRecorder !== "undefined" &&
+        ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp9"].some((m) => MediaRecorder.isTypeSupported(m))) {
+      opts.onNotice?.("透明背景使用实时录制导出 WebM Alpha，请勿操作浏览器。");
+      plan = null;
+    } else {
+      opts.onNotice?.("当前浏览器不支持透明 WebM Alpha 导出，已回退黑底导出。");
+      opts = { ...opts, transparent: false,
+        state: { ...opts.state, lyrics: { ...opts.state.lyrics, background: "black" } } };
+      plan = opts.method === "realtime" ? null : await offlinePlan({ ...opts, format });
+    }
+  }
   if (plan) {
     opts.onMode?.("offline");
     try {
@@ -48,6 +87,12 @@ export async function exportVideo(opts) {
     } catch (err) {
       if (err.name === "AbortError") throw err;
       // 离线编码在个别浏览器报错/卡死时回退实时导出
+      if (opts.transparent) {
+        opts.onNotice?.("透明 WebM 离线编码失败，改走实时录制 WebM Alpha。");
+      } else if (format !== "auto" && !pickMimeType(!!opts.audioBlob, format)) {
+        opts.onNotice?.(`离线编码失败且浏览器不支持实时录制 ${format.toUpperCase()}，已回退自动格式实时导出。`);
+        opts = { ...opts, format: "auto" };
+      }
       opts.onMode?.("realtime");
     }
   }
@@ -56,11 +101,15 @@ export async function exportVideo(opts) {
 }
 
 // 离线方案按优先级：MP4(H.264+AAC) → WebM(VP9+Opus)；都不支持才回退实时
-async function offlinePlan({ audioBlob, width, height, template }) {
+async function offlinePlan({ audioBlob, width, height, template, transparent, format = "auto" }) {
   if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return null;
   if (audioBlob && typeof AudioEncoder === "undefined") return null;
   const fps = template.fps || 30;
-  const plans = [
+  const plans = transparent ? [
+    { kind: "webm", mime: "video/webm", alpha: true,
+      video: { codec: "vp09.00.10.08", width, height, bitrate: width >= 1920 ? 16_000_000 : 8_000_000, framerate: fps, alpha: "keep" },
+      audio: { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 192_000 } },
+  ] : [
     { kind: "mp4", mime: "video/mp4",
       video: { codec: width >= 1920 ? "avc1.640028" : "avc1.64001f", width, height, bitrate: width >= 1920 ? 16_000_000 : 8_000_000, framerate: fps },
       audio: { codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 192_000 } },
@@ -68,7 +117,8 @@ async function offlinePlan({ audioBlob, width, height, template }) {
       video: { codec: "vp09.00.10.08", width, height, bitrate: width >= 1920 ? 16_000_000 : 8_000_000, framerate: fps },
       audio: { codec: "opus", sampleRate: 48000, numberOfChannels: 2, bitrate: 192_000 } },
   ];
-  for (const plan of plans) {
+  const wanted = transparent || format === "auto" ? plans : plans.filter((pl) => pl.kind === format);
+  for (const plan of wanted) {
     try {
       if (!(await VideoEncoder.isConfigSupported(plan.video)).supported) continue;
       if (audioBlob && !(await AudioEncoder.isConfigSupported(plan.audio)).supported) continue;
@@ -104,7 +154,7 @@ async function exportOffline(opts) {
         })
       : new WebmMuxer({
           target: new WebmTarget(),
-          video: { codec: "V_VP9", width, height, frameRate: fps },
+          video: { codec: "V_VP9", width, height, frameRate: fps, ...(plan.alpha ? { alpha: true } : {}) },
           ...(audioBlob ? { audio: { codec: "A_OPUS", sampleRate: 48000, numberOfChannels: 2 } } : {}),
           firstTimestampBehavior: "offset",
         });
@@ -188,7 +238,11 @@ function encodeAudio(encoder, buffer) {
 
 async function exportRealtime(opts) {
   const { canvas, template, state, audioBlob, audioMode, volume = 1, width, height, duration, onProgress, signal } = opts;
-  const mime = pickMimeType(!!audioBlob); // 无音频时导出无音轨视频
+  // 透明模式强制 WebM VP9（带 AlphaMode），其余按常规候选
+  const mime = opts.transparent
+    ? ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp9", "video/webm"]
+        .find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m))
+    : pickMimeType(!!audioBlob, opts.format || "auto"); // 无音频时导出无音轨视频
   if (!mime) throw new Error("当前浏览器不支持 MediaRecorder 导出，请换 Chrome / Edge / Safari 再试。");
   if (!canvas.captureStream) throw new Error("当前浏览器不支持 Canvas 录制，请换 Chrome / Edge / Safari 再试。");
 

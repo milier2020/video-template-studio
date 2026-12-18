@@ -26,6 +26,7 @@ export const wenChenYuan = {
   id: "wen-chen-yuan",
   name: "问尘缘",
   description: "若无向前，何必再相遇；若是情深，又怎会留不住你。",
+  audioHint: "建议音乐：古风纯音乐或吟唱类氛围曲（请自行准备有授权的音频）。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。",
   cover: "templates/wen-chen-yuan/assets/cover.jpg", // 第 10 张云海图 + 「问尘缘」标题字
   poster: "templates/wen-chen-yuan/assets/cover.jpg",
   author: { name: "muse0202", url: "https://github.com/muse0202" },
