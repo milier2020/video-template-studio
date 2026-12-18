@@ -337,7 +337,36 @@ body {
   display: flex; align-items: center; gap: 12px;
   margin-top: 14px;
 }
-.transport input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 0; }
+.transport input[type="range"] { flex: 1; min-width: 0; }
+/* 滑杆统一自绘：填充按 --fill 百分比铺满轨道，100% 顶到右端、0% 左端对齐
+   （原生 accent-color 填充只到 thumb 中心，满格时右侧留空） */
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  height: 20px; background: transparent; cursor: pointer; --fill: 50%;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--fill), #343945 var(--fill));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--accent);
+  margin-top: -6px; box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+input[type="range"]::-moz-range-track {
+  height: 6px; border-radius: 999px; background: #343945;
+}
+input[type="range"]::-moz-range-progress {
+  height: 6px; border-radius: 999px; background: var(--accent);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+
 .time-label { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .export-row {
   display: flex; align-items: start; gap: 16px; flex-wrap: wrap;

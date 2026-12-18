@@ -4,7 +4,19 @@ import { exportVideo, extensionFor } from "./exporter.js";
 import { scheduleFrame } from "./frame-scheduler.js";
 import { parseLyrics, withEnds } from "./lyrics.js";
 
+
 const $ = (id) => document.getElementById(id);
+// 滑杆填充百分比（配合 CSS --fill，满格顶满右端）
+function paintRange(el) {
+  if (!el) return;
+  const min = Number(el.min || 0), max = Number(el.max || 100);
+  const pct = max > min ? ((Number(el.value) - min) / (max - min)) * 100 : 0;
+  el.style.setProperty("--fill", `${Math.min(100, Math.max(0, pct))}%`);
+}
+document.querySelectorAll('input[type="range"]').forEach((el) => {
+  paintRange(el);
+  el.addEventListener("input", () => paintRange(el));
+});
 const canvas = $("preview");
 const ctx = canvas.getContext("2d");
 const audioEl = $("audioEl");
@@ -66,7 +78,7 @@ function drawAt(t) {
   app.position = Math.min(Math.max(t, 0), totalDuration());
   app.template.render(ctx, app.position, renderState(), canvas.width, canvas.height);
   // 拖动进度条期间不回写滑块，否则每帧把滑块拽回播放位置，看起来像卡住拖不动
-  if (!app.scrubbing) $("seek").value = String(app.position);
+  if (!app.scrubbing) { $("seek").value = String(app.position); paintRange($("seek")); }
   $("timeLabel").textContent =
     `${app.position.toFixed(1)} / ${totalDuration().toFixed(1)}s`;
 }
@@ -145,7 +157,7 @@ async function selectTemplate(id) {
   app.segmentDurations = (app.template.segments || []).map((seg) => seg.defaultDuration);
   app.segmentDisabled = (app.template.segments || []).map(() => false);
   app.segmentOrder = (app.template.segments || []).map((_, i) => i);
-  $("seek").max = String(totalDuration());
+  $("seek").max = String(totalDuration()); paintRange($("seek"));
   const isLyrics = !!app.template.lyrics;
   $("lyricsPanel").hidden = !isLyrics;
   $("imagesPanel").hidden = isLyrics;
@@ -611,7 +623,7 @@ function updateCropBox() {
   box.style.height = `${rect.h * 100}%`;
   const max = maxCropRect(slot, orig);
   const pct = Math.round((rect.w / max.w) * 100);
-  $("cropZoom").value = String(Math.min(100, Math.max(15, pct)));
+  $("cropZoom").value = String(Math.min(100, Math.max(15, pct))); paintRange($("cropZoom"));
   $("cropZoomLabel").textContent = `${pct}%`;
   const out = cropOutputSize(slot, orig, rect);
   $("cropInfo").textContent =
@@ -938,7 +950,7 @@ function updateSegmentTotal() {
 
 function onDurationsChanged() {
   renderSegmentOrder();
-  $("seek").max = String(totalDuration());
+  $("seek").max = String(totalDuration()); paintRange($("seek"));
   updateSegmentTotal();
   renderTemplateList();
   if (app.audio.duration) {
@@ -1089,7 +1101,7 @@ $("exportBtn").addEventListener("click", async () => {
       onProgress: (p) => {
         $("exportBar").style.width = `${Math.round(p * 100)}%`;
         $("exportLabel").textContent = `正在合成 ${Math.round(p * 100)}%` + (app.exportMode === "realtime" ? "（实时导出，请勿操作浏览器）" : "");
-        $("seek").value = String(p * totalDuration());
+        $("seek").value = String(p * totalDuration()); paintRange($("seek"));
       },
     });
     const url = URL.createObjectURL(blob);
@@ -1195,7 +1207,7 @@ $("lyricsInput").addEventListener("change", async (e) => {
 function setLyricsOffset(v) {
   const val = Math.min(10, Math.max(-10, Math.round((Number(v) || 0) * 10) / 10));
   app.lyrics.offset = val;
-  $("lyricsOffset").value = String(val);
+  $("lyricsOffset").value = String(val); paintRange($("lyricsOffset"));
   $("lyricsOffsetNum").value = String(val);
   $("lyricsOffsetLabel").textContent = `${val.toFixed(1)}s（正数延后）`;
   if (app.template.lyrics) onDurationsChanged(); else drawAt(app.position);
@@ -1333,7 +1345,7 @@ function setLyricsMargin(axis, v) {
   const val = Math.min(200, Math.max(-200, Math.round((Number(v) || 0) / 5) * 5));
   app.lyrics[axis === "x" ? "marginX" : "marginY"] = val;
   const cap = axis === "x" ? "X" : "Y";
-  $(`lyricsMargin${cap}`).value = String(val);
+  $(`lyricsMargin${cap}`).value = String(val); paintRange($(`lyricsMargin${cap}`));
   $(`lyricsMargin${cap}Num`).value = String(val);
   $(`lyricsMargin${cap}Label`).textContent = `${val}px`;
   drawAt(app.position);
