@@ -116,6 +116,7 @@ async function loadDefaultImages(template) {
           el.onerror = reject;
           el.src = slot.defaultImage;
         });
+        await img.decode?.().catch(() => {}); // 确保 naturalWidth/Height 已就绪再记录尺寸
         if (app.template !== template || app.images[slot.id]) return;
         app.images[slot.id] = {
           img, url: slot.defaultImage, name: "默认图",
@@ -205,8 +206,9 @@ function updateSlotSummary() {
   const pct = total ? Math.round((filled / total) * 100) : 0;
   $("replaceProgressText").textContent = `已替换 ${filled} / ${total} · ${pct}%`;
   $("replaceProgressBar").style.width = `${pct}%`;
+  const recs = [...new Set(app.template.slots.map((s) => `${s.recommended.w}×${s.recommended.h}`))];
   $("slotSummary").textContent =
-    `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸均为 1920×1080（16:9），最低 1280×720；点缩略图或拖放图片到卡片上替换；拖照片右下角「⇄ 移位」到目标卡片可插入排序，中间照片按顺序顺移（场景顺序不变）。`;
+    `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸 ${recs.join(" / ")}（裁剪框按每个场景的建议尺寸比例）；点缩略图或拖放图片到卡片上替换；拖照片右下角「⇄ 移位」到目标卡片可插入排序，中间照片按顺序顺移（场景顺序不变）。`;
 }
 
 function ratioMismatch(slot, entry) {
@@ -516,6 +518,7 @@ async function importImage(slot, file) {
     img.onerror = reject;
     img.src = url;
   });
+  await img.decode?.().catch(() => {});
   revokeEntryUrls(app.images[slot.id]);
   app.images[slot.id] = {
     img,
@@ -533,6 +536,18 @@ async function importImage(slot, file) {
 
 // ---------- 图片裁剪（基于原图，可反复调整） ----------
 let cropState = null; // { slot, rect:{x,y,w,h} 原图比例坐标 0..1 }
+
+// 原图尺寸以 img.naturalWidth/Height 为准：个别环境 onload 时记录到 1×1
+// 占位尺寸，会让裁剪框比例和输出尺寸全错，打开裁剪时在此修正。
+function origOf(entry) {
+  const orig = entry.original || entry;
+  const nw = orig.img?.naturalWidth, nh = orig.img?.naturalHeight;
+  if (nw > 1 && nh > 1 && (orig.w !== nw || orig.h !== nh)) {
+    orig.w = nw; orig.h = nh;
+    if (!entry.crop) { entry.w = nw; entry.h = nh; }
+  }
+  return orig;
+}
 
 function maxCropRect(slot, orig) {
   const target = slot.recommended.w / slot.recommended.h;
@@ -555,10 +570,25 @@ function cropOutputSize(slot, orig, r) {
 function openCrop(slot) {
   const entry = app.images[slot.id];
   if (!entry) return;
-  const orig = entry.original || entry;
+  const orig = origOf(entry);
   cropState = { slot, rect: entry.crop ? { ...entry.crop } : maxCropRect(slot, orig) };
   $("cropTitle").textContent = `裁剪 · ${slot.label}`;
-  $("cropImg").src = orig.url;
+  const cropImg = $("cropImg");
+  cropImg.onload = () => {
+    if (!cropState || cropState.slot !== slot) return;
+    // cropImg 实际加载尺寸为准再修正一次（entry 记录异常时兜底）
+    if (cropImg.naturalWidth > 1 && cropImg.naturalHeight > 1 &&
+        (orig.w !== cropImg.naturalWidth || orig.h !== cropImg.naturalHeight)) {
+      orig.w = cropImg.naturalWidth; orig.h = cropImg.naturalHeight;
+      if (!entry.crop) {
+        entry.w = orig.w; entry.h = orig.h;
+        cropState.rect = maxCropRect(slot, orig);
+      }
+    }
+    updateCropBox();
+  };
+  cropImg.src = orig.url;
+  if (cropImg.complete && cropImg.naturalWidth > 1) cropImg.onload();
   $("cropOverlay").hidden = false;
   document.body.style.overflow = "hidden";
   requestAnimationFrame(updateCropBox);
@@ -572,7 +602,7 @@ function updateCropBox() {
   if (!cropState) return;
   const { slot, rect } = cropState;
   const entry = app.images[slot.id];
-  const orig = entry.original || entry;
+  const orig = origOf(entry);
   clampCropRect(rect);
   const box = $("cropBox");
   box.style.left = `${rect.x * 100}%`;
@@ -593,7 +623,7 @@ function setCropScale(pct) {
   if (!cropState) return;
   const { slot, rect } = cropState;
   const entry = app.images[slot.id];
-  const orig = entry.original || entry;
+  const orig = origOf(entry);
   const max = maxCropRect(slot, orig);
   const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
   rect.w = max.w * pct / 100;
@@ -605,6 +635,7 @@ function setCropScale(pct) {
 function restoreOriginal(slot) {
   const entry = app.images[slot.id];
   if (!entry?.original) return;
+  origOf(entry);
   if (entry.url !== entry.original.url && entry.url.startsWith("blob:"))
     URL.revokeObjectURL(entry.url);
   entry.img = entry.original.img;
@@ -619,7 +650,7 @@ async function confirmCrop() {
   if (!cropState) return;
   const { slot, rect } = cropState;
   const entry = app.images[slot.id];
-  const orig = entry.original || entry;
+  const orig = origOf(entry);
   const out = cropOutputSize(slot, orig, rect);
   const canvas = document.createElement("canvas");
   canvas.width = out.w; canvas.height = out.h;
@@ -679,7 +710,7 @@ $("cropStage").addEventListener("wheel", (e) => {
     } else {
       const { slot } = cropState;
       const entry = app.images[slot.id];
-      const orig = entry.original || entry;
+      const orig = origOf(entry);
       const max = maxCropRect(slot, orig);
       const scale = Math.min(1, Math.max(0.15,
         Math.max((drag.rect.w + dx) / max.w, (drag.rect.h + dy) / max.h)));
