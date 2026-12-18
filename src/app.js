@@ -41,7 +41,7 @@ const app = {
   scrubbing: false, // 用户正拖动进度条时，播放循环不回写滑块位置
   segmentDurations: [],
   segmentDisabled: [], // 禁用 = 该场景整段删除，时长不计入总时长
-  lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100 },
+  lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100, fontFamily: "sans", bold: true, italic: false, letterSpacing: 0, marginX: 0, marginY: 0 },
   exporting: false,
   exportAbort: null,
 };
@@ -720,6 +720,28 @@ $("lyricsFont").addEventListener("input", (e) => {
   $("lyricsFontLabel").textContent = `${e.target.value}%`;
   drawAt(app.position);
 });
+$("lyricsFontFamily").addEventListener("change", (e) => { app.lyrics.fontFamily = e.target.value; drawAt(app.position); });
+$("lyricsBold").addEventListener("change", (e) => { app.lyrics.bold = e.target.checked; drawAt(app.position); });
+$("lyricsItalic").addEventListener("change", (e) => { app.lyrics.italic = e.target.checked; drawAt(app.position); });
+$("lyricsLetter").addEventListener("input", (e) => {
+  app.lyrics.letterSpacing = Number(e.target.value);
+  $("lyricsLetterLabel").textContent = `${e.target.value}px`;
+  drawAt(app.position);
+});
+function setLyricsMargin(axis, v) {
+  const val = Math.min(200, Math.max(-200, Math.round((Number(v) || 0) / 5) * 5));
+  app.lyrics[axis === "x" ? "marginX" : "marginY"] = val;
+  const cap = axis === "x" ? "X" : "Y";
+  $(`lyricsMargin${cap}`).value = String(val);
+  $(`lyricsMargin${cap}Num`).value = String(val);
+  $(`lyricsMargin${cap}Label`).textContent = `${val}px`;
+  drawAt(app.position);
+}
+for (const axis of ["x", "y"]) {
+  const cap = axis === "x" ? "X" : "Y";
+  $(`lyricsMargin${cap}`).addEventListener("input", (e) => setLyricsMargin(axis, e.target.value));
+  $(`lyricsMargin${cap}Num`).addEventListener("change", (e) => setLyricsMargin(axis, e.target.value));
+}
 
 // ---------- 初始化 ----------
 selectTemplate(app.template.id);

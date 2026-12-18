@@ -524,6 +524,9 @@ html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thu
 .lyrics-offset-row input[type="range"] { flex: 1; min-width: 0; padding: 0; }
 .lyrics-offset-row input[type="number"] { width: 84px; flex: none; }
 .lyrics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.lyrics-check-row { display: flex; gap: 18px; align-items: center; min-height: 38px; }
+.lyrics-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.lyrics-check input { width: 18px; height: 18px; accent-color: var(--accent, #4c8dff); }
 @media (max-width: 520px) { .lyrics-grid { grid-template-columns: 1fr; } }
 #preview.checkerboard {
   background: repeating-conic-gradient(#3a3f4a 0% 25%, #23262e 0% 50%) 0 0 / 24px 24px;

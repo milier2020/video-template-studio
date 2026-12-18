@@ -149,7 +149,39 @@
             </select></label>
           <label class="field"><span>字号 <output id="lyricsFontLabel">100%</output></span>
             <input id="lyricsFont" type="range" min="60" max="160" step="5" value="100" aria-label="歌词字号" /></label>
+          <label class="field"><span>字体</span>
+            <select id="lyricsFontFamily">
+              <option value="sans" selected>默认无衬线</option>
+              <option value="hei">黑体</option>
+              <option value="song">宋体 / 衬线</option>
+              <option value="kai">楷体</option>
+              <option value="mono">等宽</option>
+            </select></label>
+          <label class="field"><span>字距 <output id="lyricsLetterLabel">0px</output></span>
+            <input id="lyricsLetter" type="range" min="-10" max="30" step="1" value="0" aria-label="歌词字距" /></label>
+          <div class="field"><span>字体样式</span>
+            <span class="lyrics-check-row">
+              <label class="lyrics-check"><input id="lyricsBold" type="checkbox" checked />加粗</label>
+              <label class="lyrics-check"><input id="lyricsItalic" type="checkbox" />斜体</label>
+            </span></div>
         </div>
+        <label class="field">
+          <span>水平边距 <output id="lyricsMarginXLabel">0px</output></span>
+          <span class="lyrics-offset-row">
+            <input id="lyricsMarginX" type="range" min="-200" max="200" step="5" value="0" aria-label="歌词水平边距滑杆" />
+            <input id="lyricsMarginXNum" type="number" min="-200" max="200" step="5" value="0" aria-label="歌词水平边距像素" />
+            <span>px</span>
+          </span>
+        </label>
+        <label class="field">
+          <span>垂直边距 <output id="lyricsMarginYLabel">0px</output></span>
+          <span class="lyrics-offset-row">
+            <input id="lyricsMarginY" type="range" min="-200" max="200" step="5" value="0" aria-label="歌词垂直边距滑杆" />
+            <input id="lyricsMarginYNum" type="number" min="-200" max="200" step="5" value="0" aria-label="歌词垂直边距像素" />
+            <span>px</span>
+          </span>
+        </label>
+        <p class="panel-note">边距以 1280×720 为基准、导出按比例缩放：正数表示离所在边缘更远（底部位置垂直边距越大越往上，纵向右侧水平边距越大越往左），负数反之；居中时水平正数往右、垂直正数往下。</p>
         <p class="panel-note" id="lyricsNote">透明背景导出 WebM Alpha（实时录制，请勿操作浏览器）；浏览器不支持时提示并回退黑底 MP4。</p>
       </div>
       <div class="panel enter" id="imagesPanel" style="--i:2">

@@ -1,6 +1,6 @@
 // 模板：歌词烟雾 Lyrics Smoke
 // 导入音频 + LRC/SRT 歌词，当前句以烟雾粒子聚拢成字、停留、消散。
-// 背景可选透明（导出 WebM Alpha）/ 黑色 / 绿色；位置、方向、字号、整体偏移可调。
+// 背景可选透明（导出 WebM Alpha）/ 黑色 / 绿色；位置、方向、边距、字体、字号、整体偏移可调。
 // render 为 t 的纯函数：粒子位置由种子伪随机决定，离线逐帧与预览一致。
 import { clamp01, easeInOutCubic } from "../../src/renderer.js";
 
@@ -8,6 +8,19 @@ const EXAMPLE_LINES = [
   { start: 0, end: 4, text: "导入歌词后，这里显示当前句" },
   { start: 4, end: 8, text: "烟雾聚拢成字，再缓缓消散" },
 ];
+
+// 系统字体栈（不引入字体文件），覆盖 Windows / macOS / Linux 常见中文字体
+const FONT_STACKS = {
+  sans: '"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif',
+  hei: '"SimHei","Heiti SC","Microsoft YaHei","Noto Sans SC",sans-serif',
+  song: '"SimSun","Songti SC","STSong","Noto Serif SC",serif',
+  kai: '"KaiTi","Kaiti SC","STKaiti","Noto Serif SC",serif',
+  mono: '"Consolas","SF Mono","Menlo","Noto Sans Mono CJK SC",monospace',
+};
+function fontString(cfg, fontPx) {
+  const stack = FONT_STACKS[cfg.fontFamily] || FONT_STACKS.sans;
+  return `${cfg.italic ? "italic " : ""}${cfg.bold === false ? 400 : 700} ${fontPx}px ${stack}`;
+}
 
 export const lyricsSmoke = {
   id: "lyrics-smoke",
@@ -74,20 +87,22 @@ function rng(seed) {
 }
 
 // 离屏采样文字像素得到粒子目标点（相对文字中心），结果缓存
-function sampleText(text, fontPx, vertical) {
-  const key = `${text}|${fontPx}|${vertical ? "v" : "h"}`;
+function sampleText(text, fontPx, vertical, cfg, letterPx) {
+  const key = `${text}|${fontPx}|${vertical ? "v" : "h"}|${cfg.fontFamily || "sans"}|${cfg.bold === false ? 400 : 700}|${cfg.italic ? "i" : ""}|${letterPx}`;
   if (particleCache.has(key)) return particleCache.get(key);
   const chars = [...text];
   const pad = Math.ceil(fontPx * 0.3);
-  const w = vertical ? fontPx + pad * 2 : Math.ceil(fontPx * (chars.length * 0.62 + 1)) + pad * 2;
-  const h = vertical ? Math.ceil(fontPx * 1.12 * chars.length) + pad * 2 : Math.ceil(fontPx * 1.5);
+  const pitch = fontPx * 1.12 + letterPx; // 纵向逐字间距（含字距）
+  const w = vertical ? fontPx + pad * 2 : Math.ceil(fontPx * (chars.length * 0.62 + 1) + Math.max(0, letterPx) * chars.length) + pad * 2;
+  const h = vertical ? Math.ceil(pitch * chars.length) + pad * 2 : Math.ceil(fontPx * 1.5);
   const c = document.createElement("canvas");
   c.width = Math.max(2, w); c.height = Math.max(2, h);
   const g = c.getContext("2d", { willReadFrequently: true });
-  g.font = `700 ${fontPx}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+  g.font = fontString(cfg, fontPx);
+  if ("letterSpacing" in g) g.letterSpacing = `${letterPx}px`;
   g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff";
   if (vertical) {
-    chars.forEach((ch, i) => g.fillText(ch, w / 2, pad + fontPx * 1.12 * (i + 0.5)));
+    chars.forEach((ch, i) => g.fillText(ch, w / 2, pad + pitch * (i + 0.5)));
   } else {
     g.fillText(text, w / 2, h / 2);
   }
@@ -125,14 +140,23 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
   fontPx = Math.max(14, fontPx);
 
   const pos = cfg.position || "bottom";
+  // 边距以 1280×720 为基准 px，导出不同分辨率按比例缩放；正数离所在边缘更远
+  const mx = (cfg.marginX || 0) * (W / 1280);
+  const my = (cfg.marginY || 0) * (H / 720);
+  const letterPx = Math.round((cfg.letterSpacing || 0) * (H / 720));
   let cx = W / 2, cy = H * 0.82;
   if (vertical) {
-    cy = H / 2;
-    cx = pos === "top" ? W * 0.14 : pos === "bottom" ? W * 0.86 : W / 2; // 纵向复用为左/中/右
-  } else if (pos === "center") cy = H / 2;
-  else if (pos === "top") cy = H * 0.18;
+    cy = H / 2 + my;
+    // 纵向复用为左/中/右：右侧正边距往左、左侧正边距往右、居中正数往右
+    cx = pos === "top" ? W * 0.14 + mx : pos === "bottom" ? W * 0.86 - mx : W / 2 + mx;
+  } else {
+    cx = W / 2 + mx;
+    if (pos === "center") cy = H / 2 + my;
+    else if (pos === "top") cy = H * 0.18 + my;
+    else cy = H * 0.82 - my; // 底部：正边距往上
+  }
 
-  const { particles } = sampleText(text, fontPx, vertical);
+  const { particles } = sampleText(text, fontPx, vertical, cfg, letterPx);
   const gather = inP * (1 - outP);
   ctx.save();
   for (const p of particles) {
@@ -151,13 +175,15 @@ function drawSmokeText(ctx, text, cfg, W, H, inP, outP) {
   if (solid > 0) {
     ctx.globalAlpha = solid * 0.92;
     ctx.fillStyle = "#fff";
-    ctx.font = `700 ${fontPx}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+    ctx.font = fontString(cfg, fontPx);
+    if ("letterSpacing" in ctx) ctx.letterSpacing = `${letterPx}px`;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.shadowColor = "rgba(160,190,255,.8)"; ctx.shadowBlur = fontPx * 0.18;
     if (vertical) {
       const charsArr = [...text];
+      const pitch = fontPx * 1.12 + letterPx;
       charsArr.forEach((ch, i) =>
-        ctx.fillText(ch, cx, cy + (i - (charsArr.length - 1) / 2) * fontPx * 1.12));
+        ctx.fillText(ch, cx, cy + (i - (charsArr.length - 1) / 2) * pitch));
     } else {
       ctx.fillText(text, cx, cy);
     }
