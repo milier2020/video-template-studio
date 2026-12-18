@@ -162,6 +162,7 @@
           <div class="field"><span>字体颜色 <output id="lyricsColorLabel">#ffffff</output></span>
             <span class="lyrics-color-row">
               <input id="lyricsColor" type="color" value="#ffffff" aria-label="歌词字体颜色" />
+              <button type="button" class="btn btn-ghost lyrics-eyedropper" id="lyricsEyeDropper" title="吸取屏幕任意位置的颜色">取色</button>
               <span class="lyrics-swatches" role="group" aria-label="常用颜色">
                 <button type="button" class="lyrics-swatch selected" data-color="#ffffff" style="--sw:#ffffff" title="白" aria-label="白色"></button>
                 <button type="button" class="lyrics-swatch" data-color="#ffd166" style="--sw:#ffd166" title="金" aria-label="金色"></button>
@@ -171,6 +172,7 @@
                 <button type="button" class="lyrics-swatch" data-color="#51e07a" style="--sw:#51e07a" title="绿" aria-label="绿色"></button>
               </span>
             </span>
+            <span class="lyrics-color-hint" id="lyricsColorHint" hidden></span>
             <span class="lyrics-color-warn" id="lyricsColorWarn" hidden>⚠ 绿幕背景下绿色系文字可能被一起抠掉，建议换个颜色。</span>
           </div>
           <div class="field"><span>字体样式</span>

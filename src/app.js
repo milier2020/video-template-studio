@@ -740,6 +740,27 @@ function setLyricsColor(v) {
 $("lyricsColor").addEventListener("input", (e) => setLyricsColor(e.target.value));
 document.querySelectorAll(".lyrics-swatch").forEach((el) =>
   el.addEventListener("click", () => setLyricsColor(el.dataset.color)));
+// 取色器：EyeDropper API 仅 Chrome/Edge 支持；不支持时禁用按钮并提示用颜色选择器
+const eyeDropperBtn = $("lyricsEyeDropper");
+if (!window.EyeDropper) {
+  eyeDropperBtn.disabled = true;
+  eyeDropperBtn.title = "当前浏览器不支持取色器，请用左侧颜色选择器（Chrome/Edge 可用取色）";
+  $("lyricsColorHint").textContent = "当前浏览器不支持取色器，请用颜色选择器或预设色。";
+  $("lyricsColorHint").hidden = false;
+} else {
+  eyeDropperBtn.addEventListener("click", async () => {
+    try {
+      const result = await new window.EyeDropper().open();
+      if (result?.sRGBHex) setLyricsColor(result.sRGBHex);
+    } catch (err) {
+      // 用户按 Esc 取消（AbortError）不改变颜色、不报错
+      if (err?.name !== "AbortError") {
+        $("lyricsColorHint").textContent = "取色失败，请用颜色选择器或预设色。";
+        $("lyricsColorHint").hidden = false;
+      }
+    }
+  });
+}
 $("lyricsFontFamily").addEventListener("change", (e) => { app.lyrics.fontFamily = e.target.value; drawAt(app.position); });
 $("lyricsBold").addEventListener("change", (e) => { app.lyrics.bold = e.target.checked; drawAt(app.position); });
 $("lyricsItalic").addEventListener("change", (e) => { app.lyrics.italic = e.target.checked; drawAt(app.position); });

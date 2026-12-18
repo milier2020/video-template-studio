@@ -534,6 +534,8 @@ html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thu
 .lyrics-swatch:active { transform: scale(0.96); }
 .lyrics-swatch.selected { outline: 2px solid var(--accent, #4c8dff); outline-offset: 2px; }
 @media (hover: hover) { .lyrics-swatch:hover { transform: scale(1.08); } }
+.lyrics-eyedropper { padding: 6px 14px; min-height: 34px; }
+.lyrics-color-hint { display: block; margin-top: 4px; font-size: 12px; opacity: 0.75; }
 .lyrics-color-warn { display: block; margin-top: 4px; font-size: 12px; color: #b7791f; }
 @media (max-width: 520px) { .lyrics-grid { grid-template-columns: 1fr; } }
 #preview.checkerboard {
