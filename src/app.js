@@ -326,6 +326,70 @@ function slotCard(slot) {
 }
 
 
+
+// ---------- 拖动边缘自动滚动（场景排序 / 照片移位共用） ----------
+// 宽屏右侧 .controls 是内层滚动容器，手机端是页面滚动；旧实现只
+// window.scrollBy 且只在 pointermove 时触发，宽屏滚不动、按住不动也不滚。
+// 这里用 rAF 持续滚动：找锚点元素的可滚动祖先（找不到用页面），
+// 指针进入容器上下 80px 边缘区开始滚，越靠近边缘越快（4~16px/帧）。
+// 滚动后回调 onTick 让拖动逻辑按新位置重算落点；拖动中滚轮手动转发到容器。
+function createDragAutoScroll(anchor, onTick) {
+  const EDGE = 80, MIN_SPEED = 4, MAX_SPEED = 16;
+  let pointer = null, raf = 0, stopped = false;
+  const scrollers = () => {
+    const list = [];
+    for (let el = anchor.parentElement; el; el = el.parentElement) {
+      const oy = getComputedStyle(el).overflowY;
+      if ((oy === "auto" || oy === "scroll") && el.scrollHeight > el.clientHeight + 1)
+        list.push(el);
+    }
+    list.push(document.scrollingElement);
+    return list;
+  };
+  const step = () => {
+    raf = 0;
+    if (stopped || !pointer) return;
+    for (const el of scrollers()) {
+      const isDoc = el === document.scrollingElement;
+      const rect = isDoc
+        ? { top: 0, bottom: innerHeight, left: 0, right: innerWidth }
+        : el.getBoundingClientRect();
+      const top = Math.max(rect.top, 0), bottom = Math.min(rect.bottom, innerHeight);
+      if (pointer.x < rect.left - 40 || pointer.x > rect.right + 40) continue;
+      let delta = 0;
+      if (pointer.y < top + EDGE)
+        delta = -Math.round(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, (top + EDGE - pointer.y) / EDGE));
+      else if (pointer.y > bottom - EDGE)
+        delta = Math.round(MIN_SPEED + (MAX_SPEED - MIN_SPEED) * Math.min(1, (pointer.y - (bottom - EDGE)) / EDGE));
+      if (!delta) continue;
+      const before = el.scrollTop;
+      el.scrollTop = before + delta;
+      if (el.scrollTop !== before) { onTick(pointer); break; }
+      // 该容器已到顶/底，继续试外层容器（页面）
+    }
+    raf = requestAnimationFrame(step);
+  };
+  const onWheel = (ev) => {
+    if (!pointer) return;
+    // 指针捕获期间滚轮不一定落到滚动容器上，手动转发，避免拖动中滚不动
+    ev.preventDefault(); // 只手动转发，避免与原生滚动叠加双倍
+    const el = scrollers()[0];
+    if (el) { el.scrollTop += ev.deltaY; onTick(pointer); }
+  };
+  addEventListener("wheel", onWheel, { passive: false });
+  return {
+    update(x, y) {
+      pointer = { x, y };
+      if (!raf && !stopped) raf = requestAnimationFrame(step);
+    },
+    stop() {
+      stopped = true; pointer = null;
+      if (raf) cancelAnimationFrame(raf);
+      removeEventListener("wheel", onWheel);
+    },
+  };
+}
+
 // ---------- 照片拖动移位（与场景顺序拖动隔离） ----------
 // 只认槽位卡片缩略图右下角的「⇄ 移位」手柄；场景拖动只认场景列表的 ⠿ 手柄，
 // 两套 pointer 处理互不监听对方区域，不会互相触发。语义：插入移位——
@@ -337,13 +401,16 @@ function startPhotoDrag(e, slot, card) {
   e.stopPropagation();
   const handle = e.currentTarget;
   const startX = e.clientX, startY = e.clientY;
-  let dragging = false, ghost = null, targetCard = null;
+  let dragging = false, ghost = null, targetCard = null, lastEv = null;
   handle.setPointerCapture?.(e.pointerId);
+  const autoScroll = createDragAutoScroll(card, () => { if (lastEv) onMove(lastEv, true); });
   const clearTarget = () => {
     targetCard?.classList.remove("photo-drop-target");
     targetCard = null;
   };
-  const onMove = (ev) => {
+  const onMove = (ev, fromScroll = false) => {
+    lastEv = ev;
+    if (!fromScroll) autoScroll.update(ev.clientX, ev.clientY);
     if (!dragging) {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return; // 阈值防误触/滚动
       dragging = true;
@@ -355,9 +422,6 @@ function startPhotoDrag(e, slot, card) {
         document.body.appendChild(ghost);
       }
     }
-    // 靠近视口上下边缘自动滚动，方便拖到屏幕外的卡片
-    if (ev.clientY < 70) window.scrollBy(0, -14);
-    else if (ev.clientY > innerHeight - 70) window.scrollBy(0, 14);
     if (ghost) {
       ghost.style.left = `${ev.clientX - 36}px`;
       ghost.style.top = `${ev.clientY - 20}px`;
@@ -376,6 +440,7 @@ function startPhotoDrag(e, slot, card) {
     ghost?.classList.toggle("photo-drag-ghost-invalid", !targetCard);
   };
   const onUp = () => {
+    autoScroll.stop();
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onUp);
     handle.removeEventListener("pointercancel", onUp);
@@ -744,8 +809,12 @@ function startSegmentDrag(e, row) {
   row.classList.add("dragging");
   const handle = e.currentTarget;
   handle.setPointerCapture?.(e.pointerId);
+  let lastEv = null;
+  const autoScroll = createDragAutoScroll(row, () => { if (lastEv) onMove(lastEv, true); });
   const clearMarks = () => rows.forEach((r) => r.classList.remove("drop-before", "drop-after"));
-  const onMove = (ev) => {
+  const onMove = (ev, fromScroll = false) => {
+    lastEv = ev;
+    if (!fromScroll) autoScroll.update(ev.clientX, ev.clientY);
     clearMarks();
     let found = rows.length - 1, after = true;
     for (let i = 0; i < rows.length; i++) {
@@ -758,6 +827,7 @@ function startSegmentDrag(e, row) {
     markRow.classList.add(after ? "drop-after" : "drop-before");
   };
   const onUp = () => {
+    autoScroll.stop();
     handle.removeEventListener("pointermove", onMove);
     handle.removeEventListener("pointerup", onUp);
     handle.removeEventListener("pointercancel", onUp);
