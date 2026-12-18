@@ -13,6 +13,7 @@ export const lyricsSmoke = {
   id: "lyrics-smoke",
   name: "歌词烟雾",
   description: "导入音频与 LRC/SRT 歌词，烟雾粒子聚拢成字，可透明背景叠加。",
+  audioHint: "上传歌曲音频，再导入与之对应的 LRC/SRT 歌词；歌词时间以音频为准，可用整体偏移对齐。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。",
   cover: "templates/lyrics-smoke/assets/cover.jpg",
   author: { name: "milier2020", url: "https://github.com/milier2020" },
   width: 1280,

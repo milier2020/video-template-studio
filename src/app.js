@@ -146,6 +146,8 @@ async function selectTemplate(id) {
   $("imagesPanel").hidden = isLyrics;
   $("replaceProgress").hidden = isLyrics;
   updateCheckerboard();
+  $("audioHint").textContent = app.template.audioHint ||
+    "请自行准备有授权的音频。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。";
   renderTemplateList();
   renderSlots();
   renderSegmentFields();

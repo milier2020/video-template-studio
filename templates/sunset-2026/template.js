@@ -22,8 +22,8 @@ function slot(id, label, group, hint) {
 export const sunset2026 = {
   id: "sunset-2026",
   name: "2026 · 不负热爱",
-  description:
-    "19 张落日照片，剪成一支会发光的短片。",
+  description: "19 张落日照片，剪成一支会发光的短片。",
+  audioHint: "建议音乐：《落日公路》这类落日公路氛围曲（请自行准备有授权的音频）。支持格式：MP3、WAV、OGG、Opus、FLAC。建议使用 Chrome 或 Edge 浏览器，兼容性最佳。",
   cover: "templates/sunset-2026/assets/cover.jpg",
   poster: "templates/sunset-2026/assets/poster.jpg", // 首帧预览图（未播放时显示）
   author: { name: "milier2020", url: "https://github.com/milier2020" },
