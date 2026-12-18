@@ -161,8 +161,9 @@
             <input id="lyricsLetter" type="range" min="-10" max="30" step="1" value="0" aria-label="歌词字距" /></label>
           <div class="field"><span>字体颜色 <output id="lyricsColorLabel">#ffffff</output></span>
             <span class="lyrics-color-row">
-              <input id="lyricsColor" type="color" value="#ffffff" aria-label="歌词字体颜色" />
-              <button type="button" class="btn btn-ghost lyrics-eyedropper" id="lyricsEyeDropper" title="吸取屏幕任意位置的颜色">取色</button>
+              <button type="button" class="lyrics-color-current" id="lyricsColorCurrent" style="--sw:#ffffff" title="展开色板" aria-label="当前颜色，展开色板" aria-expanded="false" aria-controls="lyricsPalette"></button>
+              <button type="button" class="btn btn-ghost lyrics-eyedropper" id="lyricsEyeDropper" title="吸管取色" aria-label="吸管取色"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 4.5 4.5"/><path d="M15.5 5.5 19 2a2.12 2.12 0 0 1 3 3l-3.5 3.5"/><path d="m14 7 3 3L8.5 18.5a2.12 2.12 0 0 1-1.5.5H4v-3a2.12 2.12 0 0 1 .5-1.5L14 7Z"/><path d="m3 21 1.5-4.5L9 21H3Z" fill="currentColor" stroke="none"/></svg></button>
+              <input id="lyricsColor" type="color" value="#ffffff" aria-label="自定义歌词字体颜色" title="自定义颜色" />
               <span class="lyrics-swatches" role="group" aria-label="常用颜色">
                 <button type="button" class="lyrics-swatch selected" data-color="#ffffff" style="--sw:#ffffff" title="白" aria-label="白色"></button>
                 <button type="button" class="lyrics-swatch" data-color="#ffd166" style="--sw:#ffd166" title="金" aria-label="金色"></button>
@@ -172,6 +173,14 @@
                 <button type="button" class="lyrics-swatch" data-color="#51e07a" style="--sw:#51e07a" title="绿" aria-label="绿色"></button>
               </span>
             </span>
+            <div class="lyrics-palette" id="lyricsPalette" hidden>
+              <div class="lyrics-palette-label">最近使用</div>
+              <div class="lyrics-palette-grid lyrics-recent-grid" id="lyricsRecentGrid" role="group" aria-label="最近使用的颜色"></div>
+              <div class="lyrics-palette-label">色板</div>
+              <div class="lyrics-palette-grid" id="lyricsPaletteGrid" role="group" aria-label="预设色板"></div>
+              <div class="lyrics-palette-label">灰阶</div>
+              <div class="lyrics-palette-grid" id="lyricsGrayGrid" role="group" aria-label="灰阶色板"></div>
+            </div>
             <span class="lyrics-color-hint" id="lyricsColorHint" hidden></span>
             <span class="lyrics-color-warn" id="lyricsColorWarn" hidden>⚠ 绿幕背景下绿色系文字可能被一起抠掉，建议换个颜色。</span>
           </div>

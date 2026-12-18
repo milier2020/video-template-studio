@@ -727,17 +727,82 @@ function updateLyricsColorWarn() {
   const greenish = g > 110 && g > r + 25 && g > b + 25;
   $("lyricsColorWarn").hidden = !(app.lyrics.background === "green" && greenish);
 }
-function setLyricsColor(v) {
+// 色板：12 色相 × 6 明度 = 72 色 + 12 灰阶，HSL 生成不引外部库
+function hslHex(h, sat, light) {
+  const c = (1 - Math.abs(2 * light - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = light - c / 2;
+  const rgb = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x]
+    : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+const RECENT_KEY = "vts-lyrics-recent-colors";
+function recentColors() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+    return Array.isArray(arr) ? arr.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 8) : [];
+  } catch { return []; }
+}
+function paletteSwatch(hex) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "lyrics-palette-swatch";
+  btn.dataset.color = hex;
+  btn.style.setProperty("--sw", hex);
+  btn.title = hex;
+  btn.setAttribute("aria-label", `颜色 ${hex}`);
+  btn.addEventListener("click", () => setLyricsColor(hex));
+  return btn;
+}
+function renderRecentColors() {
+  const grid = $("lyricsRecentGrid");
+  grid.innerHTML = "";
+  const recent = recentColors();
+  if (!recent.length) {
+    const empty = document.createElement("span");
+    empty.className = "lyrics-recent-empty";
+    empty.textContent = "暂无，选过的颜色会出现在这里";
+    grid.appendChild(empty);
+    return;
+  }
+  recent.forEach((hex) => grid.appendChild(paletteSwatch(hex)));
+  markSelectedSwatches(app.lyrics.color);
+}
+function markSelectedSwatches(hex) {
+  document.querySelectorAll(".lyrics-swatch, .lyrics-palette-swatch").forEach((el) =>
+    el.classList.toggle("selected", el.dataset.color === hex));
+}
+(function buildPalette() {
+  const grid = $("lyricsPaletteGrid"), gray = $("lyricsGrayGrid");
+  for (const light of [0.85, 0.7, 0.55, 0.45, 0.35, 0.22])
+    for (let i = 0; i < 12; i++) grid.appendChild(paletteSwatch(hslHex(i * 30, 0.75, light)));
+  for (let i = 0; i < 12; i++) gray.appendChild(paletteSwatch(hslHex(0, 0, 1 - i / 11)));
+  renderRecentColors();
+})();
+$("lyricsColorCurrent").addEventListener("click", () => {
+  const palette = $("lyricsPalette");
+  palette.hidden = !palette.hidden;
+  $("lyricsColorCurrent").setAttribute("aria-expanded", String(!palette.hidden));
+  $("lyricsColorCurrent").title = palette.hidden ? "展开色板" : "收起色板";
+});
+function setLyricsColor(v, record = true) {
   const hex = /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : "#ffffff";
   app.lyrics.color = hex;
   $("lyricsColor").value = hex;
   $("lyricsColorLabel").textContent = hex;
-  document.querySelectorAll(".lyrics-swatch").forEach((el) =>
-    el.classList.toggle("selected", el.dataset.color === hex));
+  $("lyricsColorCurrent").style.setProperty("--sw", hex);
+  markSelectedSwatches(hex);
+  if (record) {
+    try {
+      const next = [hex, ...recentColors().filter((c) => c !== hex)].slice(0, 8);
+      localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    } catch { /* 隐私模式等存不了不影响选色 */ }
+    renderRecentColors();
+  }
   updateLyricsColorWarn();
   drawAt(app.position);
 }
-$("lyricsColor").addEventListener("input", (e) => setLyricsColor(e.target.value));
+// 自定义颜色拖动中只预览，选定（change）才记入最近使用
+$("lyricsColor").addEventListener("input", (e) => setLyricsColor(e.target.value, false));
+$("lyricsColor").addEventListener("change", (e) => setLyricsColor(e.target.value));
 document.querySelectorAll(".lyrics-swatch").forEach((el) =>
   el.addEventListener("click", () => setLyricsColor(el.dataset.color)));
 // 取色器：EyeDropper API 仅 Chrome/Edge 支持；不支持时禁用按钮并提示用颜色选择器
