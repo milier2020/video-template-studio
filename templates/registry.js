@@ -3,8 +3,9 @@
 import { sunset2026 } from "./sunset-2026/template.js";
 import { wenChenYuan } from "./wen-chen-yuan/template.js";
 import { travelDiary } from "./travel-diary/template.js";
+import { lyricsSmoke } from "./lyrics-smoke/template.js";
 
-export const templates = [sunset2026, wenChenYuan, travelDiary];
+export const templates = [sunset2026, wenChenYuan, travelDiary, lyricsSmoke];
 
 export function getTemplate(id) {
   return templates.find((t) => t.id === id) || templates[0];
