@@ -41,7 +41,7 @@ const app = {
   scrubbing: false, // 用户正拖动进度条时，播放循环不回写滑块位置
   segmentDurations: [],
   segmentDisabled: [], // 禁用 = 该场景整段删除，时长不计入总时长
-  lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100, fontFamily: "sans", bold: true, italic: false, letterSpacing: 0, marginX: 0, marginY: 0 },
+  lyrics: { lines: [], offset: 0, position: "bottom", direction: "horizontal", background: "transparent", fontScale: 100, fontFamily: "sans", bold: true, italic: false, letterSpacing: 0, marginX: 0, marginY: 0, color: "#ffffff" },
   exporting: false,
   exportAbort: null,
 };
@@ -713,6 +713,7 @@ $("lyricsDirection").addEventListener("change", (e) => { app.lyrics.direction = 
 $("lyricsBackground").addEventListener("change", (e) => {
   app.lyrics.background = e.target.value;
   updateCheckerboard();
+  updateLyricsColorWarn();
   drawAt(app.position);
 });
 $("lyricsFont").addEventListener("input", (e) => {
@@ -720,6 +721,25 @@ $("lyricsFont").addEventListener("input", (e) => {
   $("lyricsFontLabel").textContent = `${e.target.value}%`;
   drawAt(app.position);
 });
+function updateLyricsColorWarn() {
+  const hex = app.lyrics.color || "#ffffff";
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  const greenish = g > 110 && g > r + 25 && g > b + 25;
+  $("lyricsColorWarn").hidden = !(app.lyrics.background === "green" && greenish);
+}
+function setLyricsColor(v) {
+  const hex = /^#[0-9a-f]{6}$/i.test(v || "") ? v.toLowerCase() : "#ffffff";
+  app.lyrics.color = hex;
+  $("lyricsColor").value = hex;
+  $("lyricsColorLabel").textContent = hex;
+  document.querySelectorAll(".lyrics-swatch").forEach((el) =>
+    el.classList.toggle("selected", el.dataset.color === hex));
+  updateLyricsColorWarn();
+  drawAt(app.position);
+}
+$("lyricsColor").addEventListener("input", (e) => setLyricsColor(e.target.value));
+document.querySelectorAll(".lyrics-swatch").forEach((el) =>
+  el.addEventListener("click", () => setLyricsColor(el.dataset.color)));
 $("lyricsFontFamily").addEventListener("change", (e) => { app.lyrics.fontFamily = e.target.value; drawAt(app.position); });
 $("lyricsBold").addEventListener("change", (e) => { app.lyrics.bold = e.target.checked; drawAt(app.position); });
 $("lyricsItalic").addEventListener("change", (e) => { app.lyrics.italic = e.target.checked; drawAt(app.position); });
