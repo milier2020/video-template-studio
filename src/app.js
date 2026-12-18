@@ -359,8 +359,8 @@ function startPhotoDrag(e, slot, card) {
     if (ev.clientY < 70) window.scrollBy(0, -14);
     else if (ev.clientY > innerHeight - 70) window.scrollBy(0, 14);
     if (ghost) {
-      ghost.style.left = `${ev.clientX - 60}px`;
-      ghost.style.top = `${ev.clientY - 34}px`;
+      ghost.style.left = `${ev.clientX - 36}px`;
+      ghost.style.top = `${ev.clientY - 20}px`;
     }
     // 目标判定只看槽位卡片，场景列表不在其中
     const el = document.elementFromPoint(ev.clientX, ev.clientY);
@@ -372,6 +372,8 @@ function startPhotoDrag(e, slot, card) {
         targetCard.classList.add("photo-drop-target");
       }
     }
+    // 移到空白/无效区域时跟随图变淡缩小，明确松手会取消，不出现孤立大图
+    ghost?.classList.toggle("photo-drag-ghost-invalid", !targetCard);
   };
   const onUp = () => {
     handle.removeEventListener("pointermove", onMove);

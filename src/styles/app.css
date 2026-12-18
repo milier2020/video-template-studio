@@ -655,7 +655,10 @@ html.scrolling::-webkit-scrollbar-thumb, .stage.scrolling::-webkit-scrollbar-thu
 .slot-card.photo-dragging { opacity: 0.55; }
 .slot-card.photo-drop-target { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 .photo-drag-ghost {
-  position: fixed; width: 120px; height: 68px; object-fit: cover;
-  border-radius: 8px; pointer-events: none; z-index: 9999; opacity: 0.9;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+  position: fixed; width: 72px; height: 41px; object-fit: cover;
+  border-radius: 6px; pointer-events: none; z-index: 9999; opacity: 0.85;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+  transition: opacity 120ms ease, transform 120ms ease;
 }
+
+.photo-drag-ghost-invalid { opacity: 0.3; transform: scale(0.82); filter: grayscale(0.6); }
