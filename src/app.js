@@ -206,7 +206,7 @@ function updateSlotSummary() {
   $("replaceProgressText").textContent = `已替换 ${filled} / ${total} · ${pct}%`;
   $("replaceProgressBar").style.width = `${pct}%`;
   $("slotSummary").textContent =
-    `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸均为 1920×1080（16:9），最低 1280×720；点缩略图或拖放图片到卡片上替换。`;
+    `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸均为 1920×1080（16:9），最低 1280×720；点缩略图或拖放图片到卡片上替换；拖照片右下角「⇄ 换位」到另一张卡片可交换照片（场景顺序不变）。`;
 }
 
 function ratioMismatch(slot, entry) {
@@ -224,9 +224,11 @@ function slotCard(slot) {
   const status = slotStatus(slot);
   const card = document.createElement("div");
   card.className = "slot-card";
+  card.dataset.slotId = slot.id;
   card.innerHTML = `
     <div class="slot-thumb" title="点击导入图片">
       ${entry ? `<img src="${entry.url}" alt="" loading="lazy" decoding="async" />` : `<span class="thumb-empty">点击导入</span>`}
+      ${entry ? `<button type="button" class="photo-drag-handle" title="拖到另一张卡片交换照片（场景顺序不变）" aria-label="拖动交换${slot.label}的照片">⇄ 换位</button>` : ""}
     </div>
     <div class="slot-label">${slot.label}</div>
     <div class="slot-size">建议 ${slot.recommended.w}×${slot.recommended.h} · 最低 ${slot.minimum.w}×${slot.minimum.h}</div>
@@ -294,7 +296,12 @@ function slotCard(slot) {
     });
     input.click();
   };
-  card.querySelector(".slot-thumb").addEventListener("click", pick);
+  card.querySelector(".slot-thumb").addEventListener("click", (e) => {
+    if (Date.now() - photoDragEndedAt < 300) return; // 刚拖完换位，不触发导入
+    if (e.target.closest(".photo-drag-handle")) return;
+    pick();
+  });
+  card.querySelector(".photo-drag-handle")?.addEventListener("pointerdown", (e) => startPhotoDrag(e, slot, card));
   card.querySelector('[data-act="pick"]').addEventListener("click", pick);
   card.querySelector('[data-act="crop"]')?.addEventListener("click", () => openCrop(slot));
   card.querySelector('[data-act="restore"]')?.addEventListener("click", () => restoreOriginal(slot));
@@ -316,6 +323,77 @@ function slotCard(slot) {
     if (file) importImage(slot, file);
   });
   return card;
+}
+
+
+// ---------- 照片拖动换位（与场景顺序拖动隔离） ----------
+// 只认槽位卡片缩略图右下角的「⇄ 换位」手柄；场景拖动只认场景列表的 ⠿ 手柄，
+// 两套 pointer 处理互不监听对方区域，不会互相触发。语义：交换两张照片，
+// 目标为空槽位则移动过去；照片的原图/裁剪状态随照片走，场景顺序不动。
+let photoDragEndedAt = 0;
+function startPhotoDrag(e, slot, card) {
+  e.preventDefault();
+  e.stopPropagation();
+  const handle = e.currentTarget;
+  const startX = e.clientX, startY = e.clientY;
+  let dragging = false, ghost = null, targetCard = null;
+  handle.setPointerCapture?.(e.pointerId);
+  const clearTarget = () => {
+    targetCard?.classList.remove("photo-drop-target");
+    targetCard = null;
+  };
+  const onMove = (ev) => {
+    if (!dragging) {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return; // 阈值防误触/滚动
+      dragging = true;
+      card.classList.add("photo-dragging");
+      const img = card.querySelector(".slot-thumb img");
+      if (img) {
+        ghost = img.cloneNode();
+        ghost.className = "photo-drag-ghost";
+        document.body.appendChild(ghost);
+      }
+    }
+    // 靠近视口上下边缘自动滚动，方便拖到屏幕外的卡片
+    if (ev.clientY < 70) window.scrollBy(0, -14);
+    else if (ev.clientY > innerHeight - 70) window.scrollBy(0, 14);
+    if (ghost) {
+      ghost.style.left = `${ev.clientX - 60}px`;
+      ghost.style.top = `${ev.clientY - 34}px`;
+    }
+    // 目标判定只看槽位卡片，场景列表不在其中
+    const el = document.elementFromPoint(ev.clientX, ev.clientY);
+    const over = el?.closest?.(".slot-card");
+    if (over !== targetCard) {
+      clearTarget();
+      if (over && over !== card) {
+        targetCard = over;
+        targetCard.classList.add("photo-drop-target");
+      }
+    }
+  };
+  const onUp = () => {
+    handle.removeEventListener("pointermove", onMove);
+    handle.removeEventListener("pointerup", onUp);
+    handle.removeEventListener("pointercancel", onUp);
+    ghost?.remove();
+    card.classList.remove("photo-dragging");
+    const targetId = targetCard?.dataset.slotId;
+    clearTarget();
+    if (!dragging) return;
+    photoDragEndedAt = Date.now();
+    if (targetId && targetId !== slot.id) {
+      const a = app.images[slot.id];
+      const b = app.images[targetId];
+      if (b) app.images[slot.id] = b; else delete app.images[slot.id];
+      if (a) app.images[targetId] = a; else delete app.images[targetId];
+      renderSlots(); // 比例提示/裁剪状态按新槽位重算
+      drawAt(app.position);
+    }
+  };
+  handle.addEventListener("pointermove", onMove);
+  handle.addEventListener("pointerup", onUp);
+  handle.addEventListener("pointercancel", onUp);
 }
 
 async function importImage(slot, file) {
