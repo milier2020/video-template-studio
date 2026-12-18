@@ -235,6 +235,31 @@
 
   </main>
 
+
+  <div class="crop-overlay" id="cropOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="cropTitle">
+    <div class="crop-dialog">
+      <div class="crop-head">
+        <h2 id="cropTitle">裁剪图片</h2>
+        <button type="button" class="btn btn-ghost crop-close" id="cropClose" aria-label="关闭裁剪">✕</button>
+      </div>
+      <p class="panel-note" id="cropInfo"></p>
+      <div class="crop-stage" id="cropStage">
+        <img id="cropImg" alt="" draggable="false" />
+        <div class="crop-box" id="cropBox">
+          <span class="crop-handle" id="cropHandle" aria-hidden="true"></span>
+        </div>
+      </div>
+      <label class="field crop-zoom-field"><span>裁剪框大小 <output id="cropZoomLabel">100%</output></span>
+        <input id="cropZoom" type="range" min="15" max="100" step="1" value="100" aria-label="裁剪框大小" /></label>
+      <p class="panel-note">拖动裁剪框选择保留区域，拖右下角或用滑杆/滚轮缩放；比例锁定为建议尺寸。</p>
+      <div class="crop-actions">
+        <button type="button" class="btn btn-ghost" id="cropRestore">恢复原图</button>
+        <button type="button" class="btn btn-ghost" id="cropCancel">取消</button>
+        <button type="button" class="btn btn-primary" id="cropConfirm">确认裁剪</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 动画库 GSAP（本地 vendor，离线可用）：模板里用 window.gsap，见 vendor/README.md -->
   <script src="vendor/gsap/gsap.min.js"></script>
   <script type="module" src="src/app.js"></script>

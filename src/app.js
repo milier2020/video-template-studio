@@ -119,6 +119,8 @@ async function loadDefaultImages(template) {
         app.images[slot.id] = {
           img, url: slot.defaultImage, name: "默认图",
           w: img.naturalWidth, h: img.naturalHeight, isDefault: true,
+          original: { img, url: slot.defaultImage, w: img.naturalWidth, h: img.naturalHeight },
+          crop: null,
         };
       } catch {
         /* 默认图加载失败时保留占位画面 */
@@ -162,17 +164,18 @@ async function selectTemplate(id) {
 function slotStatus(slot) {
   const entry = app.images[slot.id];
   if (!entry) return { cls: "", text: "未导入，预览使用占位画面" };
-  if (entry.isDefault) return { cls: "", text: `默认图 ${entry.w}×${entry.h} · 点击可替换` };
+  if (entry.isDefault && !entry.crop) return { cls: "", text: `默认图 ${entry.w}×${entry.h} · 点击可替换` };
   const ratio = entry.w / entry.h;
   const target = slot.recommended.w / slot.recommended.h;
   const notes = [];
   if (entry.w < slot.minimum.w || entry.h < slot.minimum.h)
     notes.push(`小于最低 ${slot.minimum.w}×${slot.minimum.h}，导出会发糊`);
   if (Math.abs(ratio - target) / target > 0.06)
-    notes.push("不是 16:9，会居中裁切");
+    notes.push("比例与建议不合，会居中裁切，可点「裁剪」选区域");
+  const label = entry.crop ? "已裁剪" : entry.isDefault ? "默认图" : "已导入";
   return notes.length
-    ? { cls: "warn", text: `已导入 ${entry.w}×${entry.h} · ${notes.join("；")}` }
-    : { cls: "ok", text: `已导入 ${entry.w}×${entry.h} ✓` };
+    ? { cls: "warn", text: `${label} ${entry.w}×${entry.h} · ${notes.join("；")}` }
+    : { cls: "ok", text: `${label} ${entry.w}×${entry.h} ✓` };
 }
 
 function renderSlots() {
@@ -204,6 +207,16 @@ function updateSlotSummary() {
     `共 ${total} 张，已替换 ${filled} 张，其余为默认图。建议尺寸均为 1920×1080（16:9），最低 1280×720；点缩略图或拖放图片到卡片上替换。`;
 }
 
+function ratioMismatch(slot, entry) {
+  if (!entry) return false;
+  const target = slot.recommended.w / slot.recommended.h;
+  return Math.abs(entry.w / entry.h - target) / target > 0.06;
+}
+function revokeEntryUrls(entry) {
+  if (!entry) return;
+  const urls = new Set([entry.url, entry.original?.url].filter((u) => u?.startsWith("blob:")));
+  urls.forEach((u) => URL.revokeObjectURL(u));
+}
 function slotCard(slot) {
   const entry = app.images[slot.id];
   const status = slotStatus(slot);
@@ -220,6 +233,8 @@ function slotCard(slot) {
     <div class="slot-segment"></div>
     <div class="slot-actions">
       <button type="button" class="btn btn-ghost" data-act="pick">${entry ? "替换" : "导入"}</button>
+      ${entry ? `<button type="button" class="btn btn-ghost${ratioMismatch(slot, entry) ? " crop-warn-btn" : ""}" data-act="crop">${ratioMismatch(slot, entry) ? "裁剪 · 比例不合" : "裁剪"}</button>` : ""}
+      ${entry?.crop ? `<button type="button" class="btn btn-ghost" data-act="restore">恢复原图</button>` : ""}
       ${entry ? `<button type="button" class="btn btn-ghost" data-act="remove">移除</button>` : ""}
     </div>`;
 
@@ -279,8 +294,10 @@ function slotCard(slot) {
   };
   card.querySelector(".slot-thumb").addEventListener("click", pick);
   card.querySelector('[data-act="pick"]').addEventListener("click", pick);
+  card.querySelector('[data-act="crop"]')?.addEventListener("click", () => openCrop(slot));
+  card.querySelector('[data-act="restore"]')?.addEventListener("click", () => restoreOriginal(slot));
   card.querySelector('[data-act="remove"]')?.addEventListener("click", () => {
-    URL.revokeObjectURL(app.images[slot.id].url);
+    revokeEntryUrls(app.images[slot.id]);
     delete app.images[slot.id];
     renderSlots();
     drawAt(app.position);
@@ -307,17 +324,182 @@ async function importImage(slot, file) {
     img.onerror = reject;
     img.src = url;
   });
-  if (app.images[slot.id]) URL.revokeObjectURL(app.images[slot.id].url);
+  revokeEntryUrls(app.images[slot.id]);
   app.images[slot.id] = {
     img,
     url,
     name: file.name,
     w: img.naturalWidth,
     h: img.naturalHeight,
+    original: { img, url, w: img.naturalWidth, h: img.naturalHeight },
+    crop: null,
   };
   renderSlots();
   drawAt(app.position);
 }
+
+
+// ---------- 图片裁剪（基于原图，可反复调整） ----------
+let cropState = null; // { slot, rect:{x,y,w,h} 原图比例坐标 0..1 }
+
+function maxCropRect(slot, orig) {
+  const target = slot.recommended.w / slot.recommended.h;
+  let w = 1, h = (orig.w / target) / orig.h;
+  if (h > 1) { h = 1; w = (orig.h * target) / orig.w; }
+  return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
+}
+function clampCropRect(r) {
+  r.w = Math.min(r.w, 1); r.h = Math.min(r.h, 1);
+  r.x = Math.min(Math.max(r.x, 0), 1 - r.w);
+  r.y = Math.min(Math.max(r.y, 0), 1 - r.h);
+  return r;
+}
+function cropOutputSize(slot, orig, r) {
+  const cw = r.w * orig.w, ch = r.h * orig.h;
+  if (cw >= slot.recommended.w && ch >= slot.recommended.h)
+    return { w: slot.recommended.w, h: slot.recommended.h, full: true, cw, ch };
+  return { w: Math.max(1, Math.round(cw)), h: Math.max(1, Math.round(ch)), full: false, cw, ch };
+}
+function openCrop(slot) {
+  const entry = app.images[slot.id];
+  if (!entry) return;
+  const orig = entry.original || entry;
+  cropState = { slot, rect: entry.crop ? { ...entry.crop } : maxCropRect(slot, orig) };
+  $("cropTitle").textContent = `裁剪 · ${slot.label}`;
+  $("cropImg").src = orig.url;
+  $("cropOverlay").hidden = false;
+  document.body.style.overflow = "hidden";
+  requestAnimationFrame(updateCropBox);
+}
+function closeCrop() {
+  $("cropOverlay").hidden = true;
+  document.body.style.overflow = "";
+  cropState = null;
+}
+function updateCropBox() {
+  if (!cropState) return;
+  const { slot, rect } = cropState;
+  const entry = app.images[slot.id];
+  const orig = entry.original || entry;
+  clampCropRect(rect);
+  const box = $("cropBox");
+  box.style.left = `${rect.x * 100}%`;
+  box.style.top = `${rect.y * 100}%`;
+  box.style.width = `${rect.w * 100}%`;
+  box.style.height = `${rect.h * 100}%`;
+  const max = maxCropRect(slot, orig);
+  const pct = Math.round((rect.w / max.w) * 100);
+  $("cropZoom").value = String(Math.min(100, Math.max(15, pct)));
+  $("cropZoomLabel").textContent = `${pct}%`;
+  const out = cropOutputSize(slot, orig, rect);
+  $("cropInfo").textContent =
+    `原图 ${orig.w}×${orig.h} · 裁剪框比例锁定 ${slot.recommended.w}×${slot.recommended.h} · ` +
+    `输出 ${out.w}×${out.h}` +
+    (out.full ? "" : `（裁剪区域实际约 ${Math.round(out.cw)}×${Math.round(out.ch)}px，小于建议尺寸，导出可能发糊）`);
+}
+function setCropScale(pct) {
+  if (!cropState) return;
+  const { slot, rect } = cropState;
+  const entry = app.images[slot.id];
+  const orig = entry.original || entry;
+  const max = maxCropRect(slot, orig);
+  const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+  rect.w = max.w * pct / 100;
+  rect.h = max.h * pct / 100;
+  rect.x = cx - rect.w / 2;
+  rect.y = cy - rect.h / 2;
+  updateCropBox();
+}
+function restoreOriginal(slot) {
+  const entry = app.images[slot.id];
+  if (!entry?.original) return;
+  if (entry.url !== entry.original.url && entry.url.startsWith("blob:"))
+    URL.revokeObjectURL(entry.url);
+  entry.img = entry.original.img;
+  entry.url = entry.original.url;
+  entry.w = entry.original.w;
+  entry.h = entry.original.h;
+  entry.crop = null;
+  renderSlots();
+  drawAt(app.position);
+}
+async function confirmCrop() {
+  if (!cropState) return;
+  const { slot, rect } = cropState;
+  const entry = app.images[slot.id];
+  const orig = entry.original || entry;
+  const out = cropOutputSize(slot, orig, rect);
+  const canvas = document.createElement("canvas");
+  canvas.width = out.w; canvas.height = out.h;
+  canvas.getContext("2d").drawImage(
+    orig.img, rect.x * orig.w, rect.y * orig.h, rect.w * orig.w, rect.h * orig.h,
+    0, 0, out.w, out.h);
+  const blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+  if (!blob) return;
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; img.src = url; });
+  if (entry.url !== orig.url && entry.url.startsWith("blob:")) URL.revokeObjectURL(entry.url);
+  entry.img = img; entry.url = url; entry.w = out.w; entry.h = out.h;
+  entry.crop = { ...rect };
+  closeCrop();
+  renderSlots();
+  drawAt(app.position);
+}
+$("cropCancel").addEventListener("click", closeCrop);
+$("cropClose").addEventListener("click", closeCrop);
+$("cropOverlay").addEventListener("click", (e) => { if (e.target === $("cropOverlay")) closeCrop(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && cropState) closeCrop(); });
+$("cropConfirm").addEventListener("click", confirmCrop);
+$("cropRestore").addEventListener("click", () => {
+  if (!cropState) return;
+  const slot = cropState.slot;
+  closeCrop();
+  restoreOriginal(slot);
+});
+$("cropZoom").addEventListener("input", (e) => setCropScale(Number(e.target.value)));
+$("cropStage").addEventListener("wheel", (e) => {
+  if (!cropState) return;
+  e.preventDefault();
+  const cur = Number($("cropZoom").value);
+  setCropScale(Math.min(100, Math.max(15, cur + (e.deltaY < 0 ? 4 : -4))));
+}, { passive: false });
+// 拖动裁剪框 / 右下角缩放（鼠标+触摸，Pointer Events）
+(() => {
+  let drag = null;
+  const stage = $("cropStage"), box = $("cropBox"), handle = $("cropHandle");
+  const pos = (e) => {
+    const r = stage.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+  };
+  box.addEventListener("pointerdown", (e) => {
+    if (!cropState) return;
+    e.preventDefault();
+    box.setPointerCapture(e.pointerId);
+    drag = { mode: e.target === handle ? "resize" : "move", start: pos(e), rect: { ...cropState.rect } };
+  });
+  box.addEventListener("pointermove", (e) => {
+    if (!drag || !cropState) return;
+    const p = pos(e), dx = p.x - drag.start.x, dy = p.y - drag.start.y;
+    const r = cropState.rect;
+    if (drag.mode === "move") {
+      r.x = drag.rect.x + dx; r.y = drag.rect.y + dy;
+    } else {
+      const { slot } = cropState;
+      const entry = app.images[slot.id];
+      const orig = entry.original || entry;
+      const max = maxCropRect(slot, orig);
+      const scale = Math.min(1, Math.max(0.15,
+        Math.max((drag.rect.w + dx) / max.w, (drag.rect.h + dy) / max.h)));
+      r.w = max.w * scale; r.h = max.h * scale;
+      r.x = drag.rect.x; r.y = drag.rect.y;
+    }
+    updateCropBox();
+  });
+  const end = () => { drag = null; };
+  box.addEventListener("pointerup", end);
+  box.addEventListener("pointercancel", end);
+})();
 
 $("bulkInput").addEventListener("change", async (e) => {
   const files = [...e.target.files].filter((f) => f.type.startsWith("image/"));
